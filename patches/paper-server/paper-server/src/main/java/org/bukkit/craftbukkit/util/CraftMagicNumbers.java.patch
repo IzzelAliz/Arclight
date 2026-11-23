@@ -8,6 +8,26 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNu
  import com.google.common.base.Preconditions;
  import com.google.common.collect.ImmutableMap;
  import com.google.gson.Gson;
+@@ -26,7 +25,6 @@
+ import java.nio.file.Files;
+ import java.nio.file.Path;
+ import java.util.ArrayList;
+-import java.util.EnumMap;
+ import java.util.HashMap;
+ import java.util.IdentityHashMap;
+ import java.util.List;
+@@ -134,8 +132,9 @@
+     // ========================================================================
+     private static final Map<Block, Material> BLOCK_MATERIAL = new IdentityHashMap<>();
+     private static final Map<Item, Material> ITEM_MATERIAL = new IdentityHashMap<>();
+-    private static final Map<Material, Item> MATERIAL_ITEM = new EnumMap<>(Material.class);
+-    private static final Map<Material, Block> MATERIAL_BLOCK = new EnumMap<>(Material.class);
++    // Arclight: EnumMap cannot hold Material constants added during registry bootstrap (#2197).
++    private static final Map<Material, Item> MATERIAL_ITEM = new HashMap<>();
++    private static final Map<Material, Block> MATERIAL_BLOCK = new HashMap<>();
+ 
+     static {
+         for (Block block : BuiltInRegistries.BLOCK) {
 @@ -329,7 +328,7 @@
          }
          if (newEntries.isEmpty()) return List.of();
