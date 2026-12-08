@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - "patch-3"
-    # paths:
-    #   - "src/**/*.java"
-    #   - "gradle.properties"
-    #   - "build.gradle"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,33 +29,32 @@ jobs:
           java-version: "21"
           distribution: "temurin"
 
-      - name: Read Version
-        id: gradle_props
-        run: |
-          VERSION=$(grep '^mod_version=' gradle.properties | cut -d'=' -f2)
-          echo "mod_version=$VERSION" >> $GITHUB_OUTPUT
-          echo "release_version=${VERSION}-build.${{ github.run_number }}" >> $GITHUB_OUTPUT
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build
-        run: ./gradlew build
+      - name: Build and collect jars
+        run: ./gradlew cleanBuild build collect --no-daemon --stacktrace
 
-      - name: Create Tag
+      - name: Compute release info
+        id: info
         run: |
-          git tag v${{ steps.gradle_props.outputs.release_version }}
-          git push origin v${{ steps.gradle_props.outputs.release_version }}
+          VERSION=$(grep -m1 "^    version '" build.gradle | sed "s/.*version '\(.*\)'.*/\1/")
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=v${VERSION}-build.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "name=Arclight ${VERSION} build ${{ github.run_number }} (${SHORT_SHA})" >> "$GITHUB_OUTPUT"
+          ls -la build/libs
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.gradle_props.outputs.release_version }}
-          name: CraftOverhaul ${{ steps.gradle_props.outputs.release_version }}
+          tag_name: ${{ steps.info.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.info.outputs.name }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             build/libs/*.jar
         env:
