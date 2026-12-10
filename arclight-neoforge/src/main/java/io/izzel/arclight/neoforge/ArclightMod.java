@@ -2,6 +2,7 @@ package io.izzel.arclight.neoforge;
 
 import io.izzel.arclight.api.Arclight;
 import io.izzel.arclight.common.mod.server.ArclightServer;
+import io.izzel.arclight.common.mod.util.AdventureServices;
 import io.izzel.arclight.neoforge.mod.NeoForgeArclightServer;
 import io.izzel.arclight.neoforge.mod.event.ArclightEventDispatcherRegistry;
 import net.neoforged.fml.common.Mod;
@@ -19,6 +20,7 @@ public class ArclightMod {
 
     public ArclightMod() {
         ArclightServer.LOGGER.info("mod-load");
+        AdventureServices.register();
         Arclight.setServer(new NeoForgeArclightServer());
         System.setOut(new LoggingPrintStream("STDOUT", System.out, Level.INFO));
         System.setErr(new LoggingPrintStream("STDERR", System.err, Level.ERROR));
