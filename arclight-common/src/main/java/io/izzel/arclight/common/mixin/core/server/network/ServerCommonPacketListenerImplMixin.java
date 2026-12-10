@@ -3,6 +3,8 @@ package io.izzel.arclight.common.mixin.core.server.network;
 import io.izzel.arclight.common.bridge.core.network.ConnectionBridge;
 import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import io.izzel.arclight.common.bridge.core.server.network.ServerCommonPacketListenerImplBridge;
+import io.izzel.arclight.common.bridge.core.server.network.ServerConfigurationPacketListenerImplBridge;
+import io.izzel.arclight.common.bridge.core.server.network.ServerGamePacketListenerImplBridge;
 import io.izzel.arclight.common.bridge.core.server.MinecraftServerBridge;
 import io.izzel.arclight.common.mod.mixins.annotation.CreateConstructor;
 import io.izzel.arclight.common.mod.mixins.annotation.ShadowConstructor;
@@ -11,6 +13,11 @@ import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.netty.channel.ChannelFutureListener;
+import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.adventure.providers.ClickCallbackProviderImpl;
+import io.papermc.paper.connection.PlayerCommonConnection;
+import io.papermc.paper.event.player.PaperPlayerCustomClickEvent;
+import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.Connection;
@@ -21,6 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketUtils;
 import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import net.minecraft.network.protocol.cookie.ServerboundCookieResponsePacket;
@@ -263,6 +271,22 @@ public abstract class ServerCommonPacketListenerImplMixin implements ServerCommo
             .handleResponse(serverboundCookieResponsePacket.key(), serverboundCookieResponsePacket.payload())) {
             ci.cancel();
         }
+    }
+
+    @Inject(method = "handleCustomClickAction", at = @At("RETURN"))
+    private void arclight$handleCustomClickAction(ServerboundCustomClickActionPacket packet, CallbackInfo ci) {
+        PlayerCommonConnection connection;
+        Audience audience;
+        if ((Object) this instanceof ServerConfigurationPacketListenerImplBridge configuration) {
+            connection = configuration.bridge$getConfigurationConnection();
+            audience = configuration.bridge$getConfigurationConnection().getAudience();
+        } else {
+            connection = ((ServerGamePacketListenerImplBridge) this).bridge$getGameConnection();
+            audience = this.getCraftPlayer();
+        }
+        new PaperPlayerCustomClickEvent(PaperAdventure.asAdventure(packet.id()), connection, packet.payload().orElse(null)).callEvent();
+        ClickCallbackProviderImpl.DIALOG_CLICK_MANAGER.tryRunCallback(audience, packet.id(), packet.payload());
+        ClickCallbackProviderImpl.ADVENTURE_CLICK_MANAGER.tryRunCallback(audience, packet.id(), packet.payload());
     }
 
     // Plugin channel impl moved to PSI
