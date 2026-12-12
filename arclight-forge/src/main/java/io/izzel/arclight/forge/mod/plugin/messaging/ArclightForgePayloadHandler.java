@@ -6,6 +6,7 @@ import io.izzel.arclight.common.mod.ArclightConstants;
 import io.izzel.arclight.common.mod.plugin.messaging.ArclightPluginChannel;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraftforge.event.network.CustomPayloadEvent;
 import net.minecraftforge.network.EventNetworkChannel;
 import net.minecraftforge.network.PacketDistributor;
@@ -28,6 +29,11 @@ public class ArclightForgePayloadHandler implements ForgePayloadHandler {
     @Override
     public void sendCustomPayload(Plugin src, CraftPlayer dst, byte[] data) {
         forge.send(new FriendlyByteBuf(Unpooled.wrappedBuffer(data)), PacketDistributor.PLAYER.with(dst.getHandle()));
+    }
+
+    @Override
+    public void sendCustomPayload(Plugin src, ServerCommonPacketListenerImpl dst, byte[] data) {
+        forge.send(new FriendlyByteBuf(Unpooled.wrappedBuffer(data)), ((ServerCommonPacketListenerImplBridge) dst).bridge$getConnection());
     }
 
     @Override
