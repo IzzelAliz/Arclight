@@ -5,11 +5,15 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
  
  import com.destroystokyo.paper.profile.CraftPlayerProfile;
  import com.destroystokyo.paper.profile.PlayerProfile;
-+import io.izzel.arclight.common.mod.plugin.messaging.ArclightRawPayload;
++import io.izzel.arclight.common.bridge.bukkit.MessengerBridge;
  import io.papermc.paper.adventure.PaperAdventure;
  import io.papermc.paper.dialog.Dialog;
  import io.papermc.paper.dialog.PaperDialog;
-@@ -27,7 +28,6 @@
+@@ -23,11 +24,9 @@
+ import net.kyori.adventure.translation.Translator;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.network.protocol.common.ClientboundClearDialogPacket;
+-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
  import net.minecraft.network.protocol.common.ClientboundResourcePackPopPacket;
  import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
  import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
@@ -17,7 +21,7 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
  import net.minecraft.network.protocol.configuration.ClientboundResetChatPacket;
  import net.minecraft.resources.Identifier;
  import net.minecraft.server.level.ClientInformation;
-@@ -61,7 +61,7 @@
+@@ -61,7 +60,7 @@
              final ResourcePackInfo pack = iter.next();
              packs.add(new ClientboundResourcePackPushPacket(pack.id(), pack.uri().toASCIIString(), pack.hash(), request.required(), iter.hasNext() ? Optional.empty() : Optional.ofNullable(prompt)));
              if (request.callback() != ResourcePackCallback.noOp()) {
@@ -26,7 +30,7 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
              }
          }
          packs.forEach(this.packetListener::send);
-@@ -129,7 +129,7 @@
+@@ -129,7 +128,7 @@
  
      @Override
      public Set<String> channels() {
@@ -35,12 +39,14 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
      }
  
      @Override
-@@ -139,7 +139,7 @@
+@@ -139,8 +138,8 @@
          if (this.channels().contains(channel)) {
              @SuppressWarnings("deprecation") // "not an API method" does not apply to us
              Identifier id = Identifier.parse(StandardMessenger.validateAndCorrectChannel(channel));
 -            ClientboundCustomPayloadPacket packet = new ClientboundCustomPayloadPacket(new DiscardedPayload(id, message));
-+            ClientboundCustomPayloadPacket packet = new ClientboundCustomPayloadPacket(new ArclightRawPayload(ArclightRawPayload.getType(id), message));
-             this.packetListener.send(packet);
+-            this.packetListener.send(packet);
++            var messenger = (MessengerBridge) this.packetListener.cserver.getMessenger();
++            messenger.arclight$getAndCheckCrossSend(source, id).getChannelHandler().sendCustomPayload(source, this.packetListener, message);
          }
      }
+ 
