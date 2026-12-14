@@ -1,3 +1,4 @@
+import io.izzel.arclight.gradle.tasks.GenerateInstallerInfo
 import io.izzel.arclight.gradle.tasks.UploadFilesTask
 
 plugins {
@@ -162,7 +163,24 @@ rootProject.ext.platformProjects.each { Project p ->
     configure(p) {
         apply plugin: 'dev.architectury.loom-no-remap'
         apply plugin: 'com.gradleup.shadow'
-        tasks.named('shadowJar') { dependsOn verifyFieldInjections, verifyStaticMethodInjections }
+        // Keep the chat APIs and Paper's providers in the same game module.
+        def chatClasspath = configurations.create('chatLibraries') {
+            canBeConsumed = false
+            attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        }
+        dependencies {
+            chatLibraries project(':arclight-paper-api')
+            chatLibraries platform(libs.adventure.bom)
+            chatLibraries libs.adventure.ansi
+            shadowBundle files(chatClasspath.incoming.artifactView {
+                componentFilter { GenerateInstallerInfo.isBundledChatLibrary(it) }
+            }.files)
+        }
+        tasks.named('shadowJar') {
+            dependsOn verifyFieldInjections, verifyStaticMethodInjections
+            exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
+            mergeServiceFiles { setIncludes(['META-INF/services/net.kyori.adventure.*']) }
+        }
 
         loom {
             if (p.name == 'arclight-fabric') {
