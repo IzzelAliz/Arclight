@@ -4,6 +4,7 @@ import groovy.json.JsonOutput
 import io.izzel.arclight.gradle.Utils
 import org.gradle.api.DefaultTask
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.component.ComponentIdentifier
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
@@ -70,10 +71,17 @@ class GenerateInstallerInfo extends DefaultTask {
         this.fabricLoaderVersion = fabricLoaderVersion
     }
 
+    static boolean isBundledChatLibrary(ComponentIdentifier id) {
+        return id instanceof ModuleComponentIdentifier && (
+                (id.group == 'net.kyori' && id.module.startsWith('adventure-')) ||
+                (id.group == 'net.md-5' && id.module == 'bungeecord-chat'))
+    }
+
     private static Map<String, String> configurationArtifacts(Configuration conf) {
         def artifacts = new TreeMap<String, String>()
         conf.resolvedConfiguration.resolvedArtifacts.each { artifact ->
-            if (artifact.id.componentIdentifier instanceof ModuleComponentIdentifier && artifact.extension == 'jar') {
+            def id = artifact.id.componentIdentifier
+            if (id instanceof ModuleComponentIdentifier && artifact.extension == 'jar' && !isBundledChatLibrary(id)) {
                 def module = artifact.moduleVersion.id
                 def coordinate = "${module.group}:${module.name}:${module.version}"
                 if (artifact.classifier) {
