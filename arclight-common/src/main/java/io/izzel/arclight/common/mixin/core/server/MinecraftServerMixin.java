@@ -22,6 +22,7 @@ import io.izzel.arclight.i18n.ArclightConfig;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
+import io.papermc.paper.adventure.providers.ClickCallbackProviderImpl;
 import io.papermc.paper.threadedregions.EntityScheduler;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import joptsimple.OptionSet;
@@ -592,6 +593,8 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
         ArclightConstants.currentTick = (int) (System.currentTimeMillis() / 50);
         this.server.getScheduler().mainThreadHeartbeat();
         this.server.tickPaperSchedulers();
+        ClickCallbackProviderImpl.ADVENTURE_CLICK_MANAGER.handleQueue(this.tickCount);
+        ClickCallbackProviderImpl.DIALOG_CLICK_MANAGER.handleQueue(this.tickCount);
         this.bridge$drainQueuedTasks();
     }
 
