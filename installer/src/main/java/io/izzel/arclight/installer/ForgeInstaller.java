@@ -27,6 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 
@@ -103,6 +104,7 @@ public class ForgeInstaller {
     private static Map.Entry<String, List<String>> classpath(Path path, InstallInfo installInfo) throws Throwable {
         Properties properties = new Properties();
         Map<String, Path> libraries;
+        List<Path> systemLibraries;
         try (var file = new JarFile(path.toFile())) {
             var entry = file.getEntry("bootstrap-shim.properties");
             if (entry == null) throw new IOException("Missing bootstrap-shim.properties in " + path);
@@ -110,6 +112,14 @@ public class ForgeInstaller {
                 properties.load(stream);
             }
             libraries = shimLibraries(file);
+            var manifest = file.getManifest();
+            var classpath = manifest == null ? null : manifest.getMainAttributes().getValue(Attributes.Name.CLASS_PATH);
+            if (classpath == null || classpath.isBlank()) {
+                throw new IOException("Missing Class-Path in " + path);
+            }
+            systemLibraries = Arrays.stream(classpath.trim().split("\\s+"))
+                .map(it -> Paths.get(path.toUri().resolve(it)))
+                .collect(Collectors.toCollection(ArrayList::new));
         }
         int javaVersion = Integer.parseInt(properties.getProperty("Java-Version", "0"));
         if (Runtime.version().feature() < javaVersion) {
@@ -118,7 +128,13 @@ public class ForgeInstaller {
         if (!"net.minecraftforge.bootstrap.ForgeBootstrap".equals(properties.getProperty("Main-Class"))) {
             throw new IOException("Unsupported Forge bootstrap: " + properties.getProperty("Main-Class"));
         }
-        var systemLibraries = List.copyOf(libraries.values());
+        // ApplicationBootstrap is already visible to the system loader and extends
+        // ForgeBootstrap, so its bootstrap API must be visible there as well.
+        for (var key : List.of("net.minecraftforge:bootstrap:@jar", "net.minecraftforge:bootstrap-api:@jar")) {
+            var library = libraries.get(key);
+            if (library == null) throw new IOException("Missing Forge bootstrap library: " + key);
+            systemLibraries.add(library);
+        }
         // The official shim owns Forge's library versions (notably ASM for Java 25).
         // Do not introduce a second module for the same artifact from Paper's graph.
         for (var lib : installInfo.libraries.keySet()) {
@@ -141,11 +157,25 @@ public class ForgeInstaller {
 
         // Forge's shim manifest exposes its filesystem providers to the system
         // loader. FileSystemProvider.installedProviders() does not use the TCCL,
-        // so a private URLClassLoader alone would lose union/jarjar/roimfs.
-        // Keep additional libraries in the module launch path, not the system loader.
-        for (var library : systemLibraries) addToPath(library);
+        // so a private URLClassLoader alone would lose union/jij/path/roimfs.
+        // The rest of bootstrap-shim.list belongs only on the module launch path.
+        // Exposing it here allows throwable formatting to initialize a second Log4j.
+        for (var library : systemLibraries) {
+            if (!Files.isRegularFile(library)) throw new IOException("Missing required system library: " + library);
+            addToPath(library);
+        }
         System.setProperty("java.class.path", paths.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator)));
-        Thread.currentThread().setContextClassLoader(ClassLoader.getSystemClassLoader());
+        // Forge discovers game jars, language providers and JiJ dependencies by
+        // resource lookup on the parent loader. Preserve those resources without
+        // allowing this parent to define another copy of runtime classes.
+        var resources = new URL[paths.size()];
+        for (int i = 0; i < paths.size(); i++) resources[i] = paths.get(i).toUri().toURL();
+        Thread.currentThread().setContextClassLoader(new URLClassLoader("arclight-resources", resources, ClassLoader.getSystemClassLoader()) {
+            @Override
+            protected Class<?> findClass(String name) throws ClassNotFoundException {
+                throw new ClassNotFoundException(name);
+            }
+        });
         return Map.entry("io.izzel.arclight.boot.forge.application.ApplicationBootstrap", List.copyOf(launchArgs));
     }
 
