@@ -33,6 +33,7 @@
     "core.world.level.ExplosionMixin_Fabric",
     "core.world.level.block.FireBlockMixin_Fabric",
     "fabric.base.EventFactoryMixin",
+    "fabric.recipe.RecipeSyncImplMixin",
     "core.world.entity.LivingEntityBulkEffectsMixin_Fabric",
     "core.world.entity.LivingEntityEffectRestoreMixin_Fabric"
   ]
