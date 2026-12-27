@@ -26,7 +26,7 @@ dependencies {
     shadowBundle(libs.jline) { transitive = false }
 
     // XXX: for compiling (arclight-api): NeoForgeArclightServer#registerForgeEvent
-    compileOnly("net.minecraftforge:eventbus:4.0.0") { transitive = false }
+    compileOnly(libs.forgeeventbus) { transitive = false }
 
     implementation(project(':i18n-config')) { transitive = false }
 

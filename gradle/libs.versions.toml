@@ -1,49 +1,59 @@
 [versions]
 # plugins
-architectury-loom = '1.17.493'
+architectury-loom = '1.17.495'
 architectury-plugin = '3.5.170'
-gradleup-shadow = '8.3.+'
+gradleup-shadow = '9.6.1'
 
 # Paper source baseline
 paper-api = '26.3.build.245-stable'
-paper-guava = '33.6.0-jre'
-paper-gson = '2.14.0'
-paper-snakeyaml = '2.2'
+paper-guava = '33.8.0-jre'
+paper-gson = '2.15.0'
+paper-snakeyaml = '2.7'
 joml = '1.10.9'
-fastutil = '8.5.18'
-paper-log4j = '2.26.0'
-slf4j = '2.0.17'
+fastutil = '8.5.19'
+paper-log4j = '2.26.1'
+slf4j = '2.0.20'
 brigadier = '1.3.11'
 paper-bungeecord = '1.21-R0.2-deprecated+build.21'
 adventure = '5.2.0'
-maven-provider = '3.9.6'
-maven-resolver = '1.9.18'
+maven-provider = '3.9.16'
+maven-resolver = '1.9.27'
 paper-annotations = '26.1.0'
-checker-qual = '4.2.3'
-jspecify = '1.0.0'
+checker-qual = '4.5.0'
+jspecify = '1.0.1'
 configurate-paper = '4.2.0'
 json-simple = '1.1.1'
-sqlite-jdbc = '3.42.0.1'
+sqlite-jdbc = '3.55.0.0'
 
 # common
 lombok = '1.18.48'
-jetbrains-annotations = '23.0.0'
+jetbrains-annotations = '26.1.0'
+jsr305 = '3.0.2'
+commons-lang-legacy = '2.6'
+eventbus = '4.0.0'
 
-asm = '9.10.1'
-commons-io = '2.19.0'
-commons-lang3 = '3.19.0'
-gson = '2.10.1'
+asm = '9.11.1'
+commons-io = '2.22.0'
+commons-lang3 = '3.22.0'
+gson = '2.15.0'
 hocon = '3.6.1'
-typesafe-config = '1.3.1'
+typesafe-config = '1.4.10'
 
 lorenz = '0.5.8'
 lorenz-io-proguard = '0.5.8'
 fabric-lorenz-tiny = '4.0.2'
 cadixdev-at = '0.1.0-rc1'
 cadixdev-mercury = '0.4.3.18'
-special-source = '1.11.5'
+special-source = '1.11.6'
 
-mixin = '0.8.5'
+mixin = '0.8.7'
+mixinextras = '0.5.5'
+fabricsponge-mixin = '0.17.5+mixin.0.8.7'
+modlauncher = '10.2.6'
+securemodules = '2.2.24'
+forgespi = '8.0.0'
+forgebootstrap = '2.1.8'
+neoforgeloader = '12.0.17'
 
 # arclight
 arclight-api = '1.7.6'
@@ -53,22 +63,22 @@ mixin-tools = '1.2.6'
 # minecraft, loaders dependencies (CHECK when migrating Minecraft Versions)
 minecraft = '26.3'
 parchment = '2025.12.20'
-forge = '66.1.5'
-full-forge = '26.3-66.1.5'
+forge = '66.1.13'
+full-forge = '26.3-66.1.13'
 fabric-loader = '0.20.1'
-fabric-api = '0.165.2+26.3'
-neoforge = '26.3.0.101'
-fabric-permissions-api = '0.7.0'
+fabric-api = '0.170.0+26.3'
+neoforge = '26.3.0.119'
+fabric-permissions-api = '0.7.2'
 
 # spigot dependencies (CHECK when migrating Spigot Versions)
 spigot-reversion = '4664'
 spigot-api = '26.3-R0.1-SNAPSHOT'
 bungeecord-chat-api = '1.21-R0.4'
-jline = '3.30.4'
-terminal-console-appender = '1.2.0'
-log4j = '2.22.1'
-snakeyaml = '2.0'
-mysql-connector-j = '8.4.0'
+jline = '3.30.17'
+terminal-console-appender = '1.3.0'
+log4j = '2.26.1'
+snakeyaml = '2.7'
+mysql-connector-j = '9.7.0'
 
 
 [plugins]
@@ -108,10 +118,12 @@ adventure-text-logger-slf4j = { module = 'net.kyori:adventure-text-logger-slf4j'
 # common
 lombok = { module = 'org.projectlombok:lombok', version.ref = 'lombok' }
 jetbrains-annotations = { module = 'org.jetbrains:annotations', version.ref = 'jetbrains-annotations' }
+jsr305 = { module = 'com.google.code.findbugs:jsr305', version.ref = 'jsr305' }
+commons-lang-legacy = { module = 'commons-lang:commons-lang', version.ref = 'commons-lang-legacy' }
 
 # buildSrc
-jgit = { module = 'org.eclipse.jgit:org.eclipse.jgit', version = '7.8.0.202609011348-r' }
-diff4j = { module = 'com.cloudbees:diff4j', version = '1.2' }
+jgit = { module = 'org.eclipse.jgit:org.eclipse.jgit', version = '8.0.0.202612020050-r' }
+diff4j = { module = 'com.cloudbees:diff4j', version = '1.3' }
 loom = { module = 'dev.architectury:architectury-loom', version.ref = 'architectury-loom' }
 
 asm-commons = { module = 'org.ow2.asm:asm-commons', version.ref = 'asm' }
@@ -126,6 +138,16 @@ lorenz-tiny = { module = 'net.fabricmc:lorenz-tiny', version.ref = 'fabric-loren
 at = { module = 'org.cadixdev:at', version.ref = 'cadixdev-at' }
 mercury = { module = 'dev.architectury:mercury', version.ref = 'cadixdev-mercury' }
 specialsource = { module = 'net.md-5:SpecialSource', version.ref = 'special-source' }
+mixinextras-common = { module = 'io.github.llamalad7:mixinextras-common', version.ref = 'mixinextras' }
+fabric-sponge-mixin = { module = 'net.fabricmc:sponge-mixin', version.ref = 'fabricsponge-mixin' }
+modlauncher = { module = 'net.minecraftforge:modlauncher', version.ref = 'modlauncher' }
+fmlloader = { module = 'net.minecraftforge:fmlloader', version.ref = 'full-forge' }
+securemodules = { module = 'net.minecraftforge:securemodules', version.ref = 'securemodules' }
+forgespi = { module = 'net.minecraftforge:forgespi', version.ref = 'forgespi' }
+forgebootstrap = { module = 'net.minecraftforge:bootstrap', version.ref = 'forgebootstrap' }
+forgebootstrapapi = { module = 'net.minecraftforge:bootstrap-api', version.ref = 'forgebootstrap' }
+neoforgeloader = { module = 'net.neoforged.fancymodloader:loader', version.ref = 'neoforgeloader' }
+forgeeventbus = { module = 'net.minecraftforge:eventbus', version.ref = 'eventbus' }
 
 # subProjects (arclight-common, and other in platforms)
 minecraft = { module = 'com.mojang:minecraft', version.ref = 'minecraft' }

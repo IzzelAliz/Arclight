@@ -23,8 +23,8 @@ dependencies {
     implementation libs.izzel.tools
     implementation libs.arclight.api
     implementation libs.mixin.tools
-    compileOnly "io.github.llamalad7:mixinextras-common:0.5.4"
-    legacyEventBus("net.minecraftforge:eventbus:4.0.0") { transitive = false }
+    compileOnly libs.mixinextras.common
+    legacyEventBus(libs.forgeeventbus) { transitive = false }
     compileOnly files(configurations.legacyEventBus)
 
     implementation project(':arclight-paper-api')

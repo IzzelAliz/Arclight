@@ -30,6 +30,7 @@ dependencies {
     api libs.maven.provider
     implementation libs.maven.resolver.connector
     implementation libs.maven.resolver.http
+    compileOnly libs.commons.lang3
     compileOnly libs.paper.annotations
     compileOnlyApi libs.checker.qual
     api libs.jspecify
