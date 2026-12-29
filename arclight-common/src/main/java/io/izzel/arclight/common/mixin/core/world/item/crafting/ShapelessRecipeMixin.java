@@ -83,7 +83,7 @@ public abstract class ShapelessRecipeMixin implements RecipeBridge {
     @Override
     public Recipe bridge$toBukkitRecipe(NamespacedKey id) {
         ItemStack output = this.result.create();
-        if (output.isEmpty()) {
+        if (output.isEmpty() || this.ingredients.size() > 9) {
             return new ArclightSpecialRecipe(id, (ShapelessRecipe) (Object) this);
         }
         CraftItemStack result = CraftItemStack.asCraftMirror(output);
