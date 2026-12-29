@@ -17,12 +17,14 @@ public class OptimizedIndirectMerger implements IndexMerger {
     private final DoubleArrayList pairs;
 
     public OptimizedIndirectMerger(DoubleList aPoints, DoubleList bPoints, boolean flag1, boolean flag2) {
+        int aSize = aPoints.size();
+        int bSize = bPoints.size();
         double[] araw;
 
         if (aPoints instanceof DoubleArrayList) {
             araw = ((DoubleArrayList) aPoints).elements();
         } else {
-            araw = new double[aPoints.size()];
+            araw = new double[aSize];
 
             for (int i = 0; i < araw.length; i++) {
                 araw[i] = aPoints.getDouble(i);
@@ -34,14 +36,14 @@ public class OptimizedIndirectMerger implements IndexMerger {
         if (bPoints instanceof DoubleArrayList) {
             braw = ((DoubleArrayList) bPoints).elements();
         } else {
-            braw = new double[bPoints.size()];
+            braw = new double[bSize];
 
             for (int i = 0; i < braw.length; i++) {
                 braw[i] = bPoints.getDouble(i);
             }
         }
 
-        int size = araw.length + braw.length;
+        int size = aSize + bSize;
 
         this.merged = new double[size];
         this.indicesFirst = new int[size];
@@ -49,7 +51,7 @@ public class OptimizedIndirectMerger implements IndexMerger {
 
         this.pairs = DoubleArrayList.wrap(this.merged);
 
-        this.merge(araw, braw, araw.length, braw.length, flag1, flag2);
+        this.merge(araw, braw, aSize, bSize, flag1, flag2);
     }
 
     private void merge(double[] aPoints, double[] bPoints, int aSize, int bSize, boolean flag1, boolean flag2) {
