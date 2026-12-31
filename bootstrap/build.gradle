@@ -50,26 +50,26 @@ def installerLibs = [
 def installerLibsFabric = []
 
 dependencies {
-    implementation 'com.google.guava:guava:32.1.2-jre'
+    implementation libs.paper.guava
     implementation libs.asm.commons
     implementation libs.asm.tree
-    implementation 'net.minecraftforge:modlauncher:10.1.2'
-    implementation 'org.apache.logging.log4j:log4j-api:2.22.1'
-    implementation 'org.apache.logging.log4j:log4j-core:2.22.1'
-    implementation 'org.jetbrains:annotations:23.0.0'
-    implementation 'org.spongepowered:mixin:0.8.5'
-    implementation 'org.apache.logging.log4j:log4j-jul:2.22.1'
+    implementation libs.modlauncher
+    implementation libs.log4j.api
+    implementation libs.log4j.core
+    implementation libs.jetbrains.annotations
+    implementation libs.sponge.mixin
+    implementation libs.log4j.jul
 
-    forgeImplementation "net.minecraftforge:fmlloader:${libs.versions.full.forge.get()}"
-    forgeImplementation 'net.minecraftforge:securemodules:2.2.24'
-    forgeImplementation 'net.minecraftforge:modlauncher:10.2.6'
-    forgeImplementation 'net.minecraftforge:forgespi:8.0.0'
-    forgeImplementation 'net.minecraftforge:bootstrap:2.1.8'
-    forgeImplementation 'net.minecraftforge:bootstrap-api:2.1.8'
+    forgeImplementation libs.fmlloader
+    forgeImplementation libs.securemodules
+    forgeImplementation libs.modlauncher
+    forgeImplementation libs.forgespi
+    forgeImplementation libs.forgebootstrap
+    forgeImplementation libs.forgebootstrapapi
 
-    neoforgeImplementation 'net.neoforged.fancymodloader:loader:13.0.5'
+    neoforgeImplementation libs.neoforgeloader
 
-    fabricImplementation "net.fabricmc:fabric-loader:${libs.versions.fabric.loader.get()}"
+    fabricImplementation libs.fabric.loader
 
     for (def lib : installerLibs) {
         installer(lib) { exclude group: 'junit', module: 'junit' }
@@ -97,7 +97,7 @@ dependencies {
     embedCommon(libs.configurate.legacy.core) { transitive = false }
     embedCommon(libs.typesafe.config) { transitive = false }
 
-    embedCommon 'commons-lang:commons-lang:2.6@jar'
+    embedCommon libs.commons.lang.legacy
     embedCommon(project(':i18n-config')) { transitive = false }
     embedFabric(libs.mixin.tools) { transitive = false }
     embedFabric(project(':installer')) { transitive = false }

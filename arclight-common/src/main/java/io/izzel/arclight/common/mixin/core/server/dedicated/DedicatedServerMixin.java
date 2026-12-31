@@ -1,5 +1,6 @@
 package io.izzel.arclight.common.mixin.core.server.dedicated;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import io.izzel.arclight.common.bridge.core.command.CommandSourceBridge;
 import io.izzel.arclight.common.bridge.core.server.dedicated.DedicatedServerBridge;
 import io.izzel.arclight.common.mixin.core.server.MinecraftServerMixin;
@@ -7,6 +8,8 @@ import io.izzel.arclight.common.mod.server.ArclightServer;
 import io.izzel.arclight.common.mod.server.world.WorldCreationContext;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.RegistryAccess;
@@ -26,11 +29,7 @@ import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.event.server.RemoteServerCommandEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.plugin.PluginLoadOrder;
-import org.spongepowered.asm.mixin.Final;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -87,7 +86,24 @@ public abstract class DedicatedServerMixin extends MinecraftServerMixin implemen
         return source.getCommandResponse();
     }
 
-    @Shadow @Final @org.spongepowered.asm.mixin.Mutable private net.minecraft.server.dedicated.DedicatedServerSettings settings;
+    @Shadow @Mutable public net.minecraft.server.dedicated.DedicatedServerSettings settings;
+
+    @Inject(method = "initServer", at = @At("HEAD"), require = 1)
+    private void arclight$loadMotd(CallbackInfoReturnable<Boolean> cir) {
+        this.bridge$setMotd(LegacyComponentSerializer.legacySection()
+            .deserializeOr(this.settings.getProperties().motd.get(), Component.empty()));
+    }
+
+    @Inject(method = "setMotd(Ljava/lang/String;)V", at = @At("HEAD"), require = 1)
+    private void arclight$setLegacyMotd(String motd, CallbackInfo ci) {
+        this.bridge$setMotd(LegacyComponentSerializer.legacySection()
+            .deserializeOr(motd, Component.empty()));
+    }
+
+    @ModifyReturnValue(method = "getMotd()Ljava/lang/String;", at = @At("RETURN"), require = 1)
+    private String arclight$legacyMotd(String original) {
+        return LegacyComponentSerializer.legacySection().serialize(this.bridge$getMotd());
+    }
 
     @Override
     public net.minecraft.server.dedicated.DedicatedServerProperties bridge$reloadProperties() {

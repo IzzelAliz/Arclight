@@ -25,7 +25,7 @@ dependencies {
     implementation libs.mixin.tools
     annotationProcessor libs.mixin.tools
     mixinProcessorSupport libs.gson
-    mixinProcessorSupport 'com.google.guava:guava:33.5.0-jre'
+    mixinProcessorSupport libs.paper.guava
     mixinProcessorSupport libs.asm.util
     mixinProcessorSupport libs.asm.tree
 
@@ -38,7 +38,7 @@ dependencies {
     include libs.fabric.permissions.api
 
     // XXX: for compiling (arclight-api): FabricArclightServer#registerForgeEvent
-    compileOnly("net.minecraftforge:eventbus:4.0.0") { transitive = false }
+    compileOnly(libs.forgeeventbus) { transitive = false }
 
     implementation(project(':i18n-config')) { transitive = false }
 

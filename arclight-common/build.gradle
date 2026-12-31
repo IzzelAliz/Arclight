@@ -40,12 +40,12 @@ configurations {
     compileClasspath {
         // Shared classes must retain scalar Redirect.at metadata understood by
         // NeoForge's Mixin/MixinExtras; Fabric also accepts that representation.
-        resolutionStrategy.force 'net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7'
+        resolutionStrategy.force libs.fabric.sponge.mixin
     }
 }
 
 dependencies {
-    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    compileOnly libs.jsr305
     implementation libs.fabric.loader
 
     implementation project(':arclight-paper-api')
@@ -59,7 +59,7 @@ dependencies {
     implementation libs.mixin.tools
     annotationProcessor libs.mixin.tools
     mixinProcessorSupport libs.gson
-    mixinProcessorSupport 'com.google.guava:guava:33.5.0-jre'
+    mixinProcessorSupport libs.paper.guava
     mixinProcessorSupport libs.asm.util
     mixinProcessorSupport libs.asm.tree
 

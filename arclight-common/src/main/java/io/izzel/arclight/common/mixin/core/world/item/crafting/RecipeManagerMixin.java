@@ -92,7 +92,7 @@ public abstract class RecipeManagerMixin implements RecipeManagerBridge {
             byType.put(recipe.value().getType(), recipe);
             byKey.put(recipe.id(), recipe);
         }
-        this.recipes = new RecipeMap(byType.build(), byKey.build());
+        this.recipes = this.bridge$platform$createRecipeMap(byType.build(), byKey.build());
     }
 
     @Override

@@ -1,8 +1,8 @@
 package io.izzel.arclight.common.mod.util;
 
+import com.destroystokyo.paper.proxy.VelocityProxy;
 import com.google.common.net.InetAddresses;
 import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.properties.Property;
 import io.papermc.paper.configuration.GlobalConfiguration;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -79,19 +79,7 @@ public class VelocitySupport {
     }
 
     public static GameProfile createProfile(final FriendlyByteBuf buf) {
-        final GameProfile profile = new GameProfile(buf.readUUID(), buf.readUtf(16));
-        readProperties(buf, profile);
-        return profile;
-    }
-
-    private static void readProperties(final FriendlyByteBuf buf, final GameProfile profile) {
-        final int properties = buf.readVarInt();
-        for (int i1 = 0; i1 < properties; i1++) {
-            final String name = buf.readUtf(Short.MAX_VALUE);
-            final String value = buf.readUtf(Short.MAX_VALUE);
-            final String signature = buf.readBoolean() ? buf.readUtf(Short.MAX_VALUE) : null;
-            profile.properties().put(name, new Property(name, value, signature));
-        }
+        return VelocityProxy.createProfile(buf);
     }
 
     public static ProfilePublicKey.Data readForwardedKey(FriendlyByteBuf buf) {
