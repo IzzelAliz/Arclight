@@ -1,0 +1,75 @@
+--- a/paper-server/src/main/java/io/papermc/paper/command/brigadier/UpstreamRootNode.java
++++ b/paper-server/src/main/java/io/papermc/paper/command/brigadier/UpstreamRootNode.java
+@@ -16,7 +16,7 @@
+ import java.util.List;
+ import java.util.concurrent.CompletableFuture;
+ import java.util.function.Predicate;
+-import net.minecraft.commands.CommandBox;
++import io.izzel.arclight.common.bridge.core.commands.NodeConverterBridge;
+ import net.minecraft.commands.CommandSourceStack;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.permissions.PermissionSetSupplier;
+@@ -26,7 +26,7 @@
+ 
+     public record DownstreamRootNode<T extends PermissionSetSupplier>(
+         RootCommandNode<T> downstreamNode,
+-        CommandBox.NodeConverter<CommandSourceStack, T> converter
++        NodeConverterBridge<CommandSourceStack, T> converter
+     ) {
+ 
+     }
+@@ -52,34 +52,32 @@
+         this.sourceOfTruth.addChild(node);
+ 
+         for (final DownstreamRootNode downstreamNode : this.downstreamNodes) {
+-            final CommandNode converted = downstreamNode.converter().convertSubtree(node);
++            final CommandNode converted = downstreamNode.converter().bridge$convertSubtree(node);
+             downstreamNode.downstreamNode().addChild(converted);
+             if (merged) {
+-                downstreamNode.converter().removeNodeMapping(node);
++                downstreamNode.converter().bridge$removeNodeMapping(node);
+             }
+         }
+         invalidateConsoleCommandTree();
+     }
+ 
+-    @Override
+     public void removeCommand(final String name) {
+         final CommandNode<CommandSourceStack> existing = this.sourceOfTruth.getChild(name);
+-        this.sourceOfTruth.removeCommand(name);
++        PaperBrigadier.removeCommand(this.sourceOfTruth, name);
+         for (final DownstreamRootNode<?> downstreamNode : this.downstreamNodes) {
+-            downstreamNode.downstreamNode().removeCommand(name);
++            PaperBrigadier.removeCommand(downstreamNode.downstreamNode(), name);
+             if (existing != null) {
+-                downstreamNode.converter().removeSubtreeMapping(existing);
++                downstreamNode.converter().bridge$removeSubtreeMapping(existing);
+             }
+         }
+         invalidateConsoleCommandTree();
+     }
+ 
+-    @Override
+     public void clearAll() {
+-        this.sourceOfTruth.clearAll();
++        PaperBrigadier.clearCommands(this.sourceOfTruth);
+         for (final DownstreamRootNode downstreamNode : this.downstreamNodes) {
+-            downstreamNode.downstreamNode().clearAll();
+-            downstreamNode.converter().clearAndReset(this.sourceOfTruth, downstreamNode.downstreamNode());
++            PaperBrigadier.clearCommands(downstreamNode.downstreamNode());
++            downstreamNode.converter().bridge$clearAndReset(this.sourceOfTruth, downstreamNode.downstreamNode());
+         }
+         invalidateConsoleCommandTree();
+     }
+@@ -190,11 +188,6 @@
+     }
+ 
+     @Override
+-    public Collection<? extends CommandNode<CommandSourceStack>> getRelevantNodes(final StringReader input, final Object source) {
+-        return this.sourceOfTruth.getRelevantNodes(input, source);
+-    }
+-
+-    @Override
+     public int compareTo(final CommandNode<CommandSourceStack> o) {
+         return this.sourceOfTruth.compareTo(o);
+     }

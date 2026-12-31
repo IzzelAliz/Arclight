@@ -46,7 +46,7 @@ public abstract class CrafterBlockMixin_NeoForge {
         }
 
         InventoryMoveItemEvent event = new InventoryMoveItemEvent(
-            ((IInventoryBridge) source).getOwnerInventory(),
+            IInventoryBridge.getTransferInventory(source),
             CraftItemStack.asCraftMirror(offered),
             ResourceHandlerContainer.getOwnerInventory(containerOrHandler.itemHandler()),
             true

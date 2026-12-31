@@ -3,16 +3,13 @@ package io.izzel.arclight.forge.mixin.core.server.network;
 import com.google.gson.Gson;
 import com.mojang.authlib.properties.Property;
 import io.izzel.arclight.common.mod.util.VelocitySupport;
-import net.minecraft.network.Connection;
+import io.papermc.paper.configuration.GlobalConfiguration;
+import net.minecraft.network.ServerConnectionDetails;
 import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
 import net.minecraft.server.network.ServerHandshakePacketListenerImpl;
-import net.minecraftforge.server.ServerLifecycleHooks;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
-
-import java.util.Objects;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(ServerHandshakePacketListenerImpl.class)
 public abstract class ServerHandshakePacketListenerImplMixin_Forge {
@@ -20,25 +17,35 @@ public abstract class ServerHandshakePacketListenerImplMixin_Forge {
     private static final String EXTRA_DATA = "extraData";
     private static final Gson GSON = new Gson();
 
-    // Since forge is doing handleServerLogin we redirect it to add logic
-    @Redirect(method = "handleIntention", at = @At(value = "INVOKE", target = "Lnet/minecraftforge/server/ServerLifecycleHooks;handleServerLogin(Lnet/minecraft/network/protocol/handshake/ClientIntentionPacket;Lnet/minecraft/network/Connection;)Z"))
-    public boolean arclight$handleSpecialLogin(ClientIntentionPacket packet, Connection connection) {
-        String ip = packet.hostName();
-        if (!VelocitySupport.isEnabled() && SpigotConfig.bungee) {
-            String[] split = ip.split("\0");
-            if (split.length == 4) {
-                Property[] properties = GSON.fromJson(split[3], Property[].class);
-                for (Property property : properties) {
-                    if (Objects.equals(property.name(), EXTRA_DATA)) {
-                        String extraData = property.value().replace("\1", "\0");
-                        // replace the hostname field with embedded data
-                        //noinspection deprecation
-                        var forgePacket = new ClientIntentionPacket(packet.protocolVersion(), extraData, packet.port(), packet.intention());
-                        return ServerLifecycleHooks.handleServerLogin(forgePacket, connection);
+    @ModifyArg(method = "handleIntention", at = @At(value = "INVOKE", target = "Lnet/minecraftforge/server/ServerLifecycleHooks;handleServerLogin(Lnet/minecraft/network/protocol/handshake/ClientIntentionPacket;Lnet/minecraft/network/Connection;)Z"), index = 0)
+    private ClientIntentionPacket arclight$handleSpecialLogin(ClientIntentionPacket packet) {
+        if (VelocitySupport.isEnabled() || !GlobalConfiguration.get().proxies.bungeeCord.enabled) {
+            return packet;
+        }
+        String[] split = packet.hostName().split("\0");
+        if (split.length != 3 && split.length != 4) {
+            return packet;
+        }
+
+        // Forge parses the query string. Keep the forwarding envelope on the original packet for beginLogin.
+        String host = split[0];
+        if (split.length == 4 && ServerConnectionDetails.fromIntentPacket(host, packet.port()).properties().get("FORGE") == null) {
+            for (Property property : GSON.fromJson(split[3], Property[].class)) {
+                if (!EXTRA_DATA.equals(property.name())) continue;
+                String extraData = property.value().replace('\1', '\0');
+                for (String part : extraData.split("\0")) {
+                    if (part.matches("FORGE[0-9]*")) {
+                        host += (host.contains("?") ? "&" : "?") + "FORGE=" + part.substring("FORGE".length());
+                        break;
+                    }
+                    if (part.contains("?") && ServerConnectionDetails.fromIntentPacket(part, packet.port()).properties().get("FORGE") != null) {
+                        host = part;
+                        break;
                     }
                 }
+                break;
             }
         }
-        return ServerLifecycleHooks.handleServerLogin(packet, connection);
+        return new ClientIntentionPacket(packet.protocolVersion(), host, packet.port(), packet.intention());
     }
 }

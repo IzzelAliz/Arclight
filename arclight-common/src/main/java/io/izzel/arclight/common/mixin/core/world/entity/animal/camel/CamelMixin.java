@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Camel.class)
 public abstract class CamelMixin extends AbstractHorseMixin {
 
-    @org.spongepowered.asm.mixin.injection.Inject(method = "handleEating", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/camel/Camel;heal(F)V"))
+    @org.spongepowered.asm.mixin.injection.Inject(method = "handleEating", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/camel/Camel;healNaturally(F)V"))
     private void arclight$localHealReason(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> ci) {
         this.bridge$pushHealReason(org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.EATING);
     }

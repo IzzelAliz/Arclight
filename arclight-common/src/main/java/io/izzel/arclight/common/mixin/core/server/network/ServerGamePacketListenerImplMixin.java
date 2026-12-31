@@ -1,6 +1,5 @@
 package io.izzel.arclight.common.mixin.core.server.network;
 
-import com.mojang.brigadier.ParseResults;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.izzel.arclight.common.bridge.core.world.entity.player.PlayerBridge;
@@ -19,6 +18,7 @@ import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
 import io.papermc.paper.adventure.ChatProcessor;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import io.papermc.paper.connection.PaperPlayerGameConnection;
 import io.papermc.paper.connection.PlayerGameConnection;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
@@ -26,6 +26,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSigningContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.PositionAndRotation;
 import net.minecraft.core.component.DataComponents;
@@ -93,6 +94,7 @@ import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import io.izzel.arclight.common.bridge.core.world.item.crafting.RecipeHolderBridge;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -146,7 +148,6 @@ import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.SmithingInventory;
 import org.slf4j.Logger;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -218,14 +219,18 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
     @Shadow private int knownMovePacketCount;
     @Shadow private Vec3 awaitingPositionFromClient;
     @Shadow private int tickCount;
+    @Shadow private boolean receivedPositionThisTick;
+    @Shadow public abstract boolean hasClientLoaded();
+    @Shadow protected abstract void handlePlayerKnownMovement(Vec3 movement);
+    @Shadow protected abstract void forceSendPlayerSupportBlocks();
     @Shadow public abstract void resetPosition();
-    @Shadow private int awaitingTeleportTime;
     @Shadow public abstract void teleport(double x, double y, double z, float yaw, float pitch);
     @Shadow private double firstGoodX;
     @Shadow private double firstGoodY;
     @Shadow private double firstGoodZ;
     @Shadow @Final private static Logger LOGGER;
     @Shadow @Final private static int ATTACK_INDICATOR_TOLERANCE_TICKS;
+    @Shadow private boolean waitingForSwitchToConfig;
     @Shadow private double lastGoodX;
     @Shadow private double lastGoodY;
     @Shadow private double lastGoodZ;
@@ -241,7 +246,7 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
     @Shadow public abstract void ackBlockChangesUpTo(int p_215202_);
     @Shadow private static boolean isChatMessageIllegal(String p_215215_) { return false; }
     @Shadow protected abstract CompletableFuture<FilteredText> filterTextPacket(String p_243213_);
-    @Shadow protected abstract ParseResults<CommandSourceStack> parseCommand(String p_242938_);
+    @Shadow protected abstract ParseBox.Result parseCommand(String command);
     @Shadow protected abstract void detectChatRateSpam();
     @Shadow protected abstract PlayerChatMessage getSignedMessage(ServerboundChatPacket p_251061_, LastSeenMessages p_250566_) throws SignedMessageChain.DecodeException;
     @Shadow protected abstract void handleMessageDecodeFailure(SignedMessageChain.DecodeException p_252068_);
@@ -250,7 +255,7 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
     @Shadow protected abstract Filterable<String> filterableFromOutgoing(FilteredText filteredText);
     @Shadow protected abstract Optional<LastSeenMessages> unpackAndApplyLastSeen(LastSeenMessages.Update update);
     @Shadow protected abstract void tryHandleChat(String string, boolean bypassHiddenChat, Runnable runnable);
-    @Shadow protected abstract <S> Map<String, PlayerChatMessage> collectSignedArguments(ServerboundChatCommandSignedPacket serverboundChatCommandSignedPacket, SignableCommand<S> signableCommand, LastSeenMessages lastSeenMessages) throws SignedMessageChain.DecodeException;
+    @Shadow protected abstract Map<String, PlayerChatMessage> collectSignedArguments(ServerboundChatCommandSignedPacket serverboundChatCommandSignedPacket, SignableCommand<?> signableCommand, LastSeenMessages lastSeenMessages) throws SignedMessageChain.DecodeException;
     @Shadow public abstract void sendDisguisedChatMessage(Component component, ChatType.Bound bound);
     @Shadow public abstract void teleport(PositionMoveRotation positionMoveRotation, Set<Relative> set);
     @Shadow public abstract void handleContainerClose(ServerboundContainerClosePacket packet);
@@ -304,6 +309,11 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
         }
     }
 
+    @Override
+    public boolean bridge$isReconfiguring() {
+        return this.waitingForSwitchToConfig;
+    }
+
     @Redirect(method = "removePlayerFromWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     public void arclight$captureQuit(PlayerList instance, Component p_240618_, boolean p_240644_) {
         // do nothing
@@ -325,8 +335,8 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
     public void handleMoveVehicle(final ServerboundMoveVehiclePacket packetplayinvehiclemove) {
         PacketUtils.ensureRunningOnSameThread(packetplayinvehiclemove, (ServerGamePacketListenerImpl) (Object) this, this.player.level());
         if (containsInvalidValues(packetplayinvehiclemove.movingTo().position().x, packetplayinvehiclemove.movingTo().position().y, packetplayinvehiclemove.movingTo().position().z, packetplayinvehiclemove.movingTo().yRot(), packetplayinvehiclemove.movingTo().xRot())) {
-            this.disconnect(Component.translatable("multiplayer.disconnect.invalid_vehicle_movement"));
-        } else if (!this.updateAwaitingTeleport()) {
+            this.bridge$disconnect(Component.translatable("multiplayer.disconnect.invalid_vehicle_movement"), org.bukkit.event.player.PlayerKickEvent.Cause.INVALID_VEHICLE_MOVEMENT);
+        } else if (!this.updateAwaitingTeleport() && this.hasClientLoaded()) {
             Entity entity = this.player.getRootVehicle();
             if (entity != this.player && entity.getControllingPassenger() == this.player && entity == this.lastVehicle) {
                 ServerLevel worldserver = this.player.level();
@@ -357,7 +367,9 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                 float prevPitch = player.getXRot();
                 // CraftBukkit end
 
-                double d11 = d7 * d7 + d8 * d8 + d9 * d9;
+                double singleMoveDist = Math.max(Mth.lengthSquared(d4 - d0, d5 - d2, d6 - d3),
+                    Mth.lengthSquared(d4 - this.vehicleLastGoodX, d5 - this.vehicleLastGoodY, d6 - this.vehicleLastGoodZ)) - 1.0;
+                double d11 = Math.max(d7 * d7 + d8 * d8 + d9 * d9, singleMoveDist);
                 this.allowedPlayerTicks += (int) (System.currentTimeMillis() / 50L - this.lastTick);
                 this.allowedPlayerTicks = Math.max(this.allowedPlayerTicks, 1);
                 this.lastTick = (int) (System.currentTimeMillis() / 50L);
@@ -379,7 +391,10 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                     speed = this.player.getAbilities().walkingSpeed * 10.0f;
                 }
                 speed *= 2.0;
-                if (d11 - d10 > Math.max(100.0, Math.pow(10.0f * i * speed, 2.0)) && !this.isSingleplayerOwner()) {
+                double multiplier = GlobalConfiguration.get().anticheat.movedTooQuicklyMultiplier;
+                if ((d11 - d10 > Math.max(100.0, Mth.square(multiplier * i * speed))
+                    || singleMoveDist - d10 > Math.max(100.0, Mth.square(multiplier * Math.min(i, 5) * speed)))
+                    && !this.isSingleplayerOwner()) {
                     LOGGER.warn("{} (vehicle of {}) moved too quickly! {},{},{}", entity.getName().getString(), this.player.getName().getString(), d7, d8, d9);
                     this.send(new ClientboundMoveVehiclePacket(PositionAndRotation.of(entity.position(), entity.getYRot(), entity.getXRot())));
                     return;
@@ -407,7 +422,7 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                 d9 = d6 - entity.getZ();
                 d11 = d7 * d7 + d8 * d8 + d9 * d9;
                 boolean flag2 = false;
-                if (d11 > SpigotConfig.movedWronglyThreshold) {
+                if (d11 > GlobalConfiguration.get().anticheat.movedWronglyThreshold) {
                     flag2 = true;
                     LOGGER.warn("{} (vehicle of {}) moved wrongly! {}", entity.getName().getString(), this.player.getName().getString(), Math.sqrt(d11));
                 }
@@ -422,6 +437,7 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                     entity.snapTo(d0, d2, d3, f, f2);
                     this.player.snapTo(d0, d2, d3, this.player.getYRot(), this.player.getXRot());
                     this.send(new ClientboundMoveVehiclePacket(PositionAndRotation.of(entity.position(), entity.getYRot(), entity.getXRot())));
+                    entity.removeLatestMovementRecording();
                     return;
                 }
                 Player player = this.getCraftPlayer();
@@ -466,10 +482,10 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                 }
                 this.player.level().getChunkSource().move(this.player);
                 Vec3 vec3d = new Vec3(entity.getX() - d0, entity.getY() - d2, entity.getZ() - d3);
-                this.player.setKnownMovement(vec3d);
+                this.handlePlayerKnownMovement(vec3d);
                 entity.setOnGroundWithMovement(packetplayinvehiclemove.onGround(), vec3d);
                 // Unbound also wraps the native fall check on accepted vehicle movement.
-                entity.doCheckFallDamage(vec3d.x, vec3d.y, vec3d.z, packetplayinvehiclemove.onGround());
+                entity.updateFallDistanceAndCheckFallDamageForClientControlledEntity(vec3d, packetplayinvehiclemove.onGround());
                 this.player.checkMovementStatistics(vec3d.x, vec3d.y, vec3d.z);
                 this.clientVehicleIsFloating = d11 >= -0.03125D && !flag1 && !this.server.allowFlight()
                     && !entity.isFlyingVehicle() && !entity.isNoGravity() && this.noBlocksAround(entity);
@@ -484,6 +500,9 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
         at = @At(value = "FIELD", opcode = org.objectweb.asm.Opcodes.PUTFIELD, shift = At.Shift.AFTER, target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;awaitingPositionFromClient:Lnet/minecraft/world/phys/Vec3;"),
         slice = @Slice(from = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;hasChangedDimension()V")))
     private void arclight$updateLoc(ServerboundAcceptTeleportationPacket packetIn, CallbackInfo ci) {
+        if (this.tickCount == 0) {
+            this.resetPosition();
+        }
         if (((ServerPlayerBridge) this.player).bridge$isValid()) {
             this.player.level().getChunkSource().move(this.player);
         }
@@ -541,8 +560,8 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
     // Support imfast changing moved wrongly threshold in ATM10
     @SuppressWarnings("SameParameterValue")
     private double arclight$selectMovedWronglyThreshold(double raw) {
-        double spigot = org.spigotmc.SpigotConfig.movedWronglyThreshold;
-        return raw != 0.0625 ? Math.max(raw, spigot) : spigot;
+        double configured = GlobalConfiguration.get().anticheat.movedWronglyThreshold;
+        return raw != 0.0625 ? Math.max(raw, configured) : configured;
     }
 
     /**
@@ -553,15 +572,27 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
     public void handleMovePlayer(ServerboundMovePlayerPacket packetplayinflying) {
         PacketUtils.ensureRunningOnSameThread(packetplayinflying, (ServerGamePacketListenerImpl) (Object) this, this.player.level());
         if (containsInvalidValues(packetplayinflying.getX(0.0D), packetplayinflying.getY(0.0D), packetplayinflying.getZ(0.0D), packetplayinflying.getYRot(0.0F), packetplayinflying.getXRot(0.0F))) {
-            this.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_movement"));
+            this.bridge$disconnect(Component.translatable("multiplayer.disconnect.invalid_player_movement"), org.bukkit.event.player.PlayerKickEvent.Cause.INVALID_PLAYER_MOVEMENT);
         } else {
+            if (packetplayinflying.hasPosition()) {
+                if (this.receivedPositionThisTick) {
+                    this.bridge$disconnect(Component.translatable("multiplayer.disconnect.invalid_player_movement"), org.bukkit.event.player.PlayerKickEvent.Cause.INVALID_PLAYER_MOVEMENT);
+                    return;
+                }
+                this.receivedPositionThisTick = true;
+            }
             ServerLevel worldserver = this.player.level();
             if (!this.player.wonGame && !((ServerPlayerBridge) this.player).bridge$isMovementBlocked()) {
                 if (this.tickCount == 0) {
                     this.resetPosition();
                 }
-                if (!this.updateAwaitingTeleport()) {
-                    this.awaitingTeleportTime = this.tickCount;
+                if (!this.hasClientLoaded()) {
+                    return;
+                }
+                if (this.updateAwaitingTeleport()) {
+                    this.player.absSnapRotationTo(Mth.wrapDegrees(packetplayinflying.getYRot(this.player.getYRot())),
+                        Mth.wrapDegrees(packetplayinflying.getXRot(this.player.getXRot())));
+                } else {
                     double d0 = clampHorizontal(packetplayinflying.getX(this.player.getX()));
                     double d1 = clampVertical(packetplayinflying.getY(this.player.getY()));
                     double d2 = clampHorizontal(packetplayinflying.getZ(this.player.getZ()));
@@ -583,7 +614,9 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                         double d8 = d1 - this.firstGoodY;
                         double d9 = d2 - this.firstGoodZ;
                         double d10 = this.player.getDeltaMovement().lengthSqr();
-                        double d11 = d7 * d7 + d8 * d8 + d9 * d9;
+                        double singleMoveDist = Math.max(Mth.lengthSquared(d0 - d3, d1 - d4, d2 - d5),
+                            Mth.lengthSquared(d0 - this.lastGoodX, d1 - this.lastGoodY, d2 - this.lastGoodZ)) - 1.0;
+                        double d11 = Math.max(d7 * d7 + d8 * d8 + d9 * d9, singleMoveDist);
 
                         // Down shift to support ServerCore injecting into lengthSqr.
                         // They are capturing the above 8 fp numbers (d0-d5, f, f1).
@@ -646,7 +679,10 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                                 if (this.shouldCheckPlayerMovement(this.player.isFallFlying())) {
                                     float f2 = this.player.isFallFlying() ? 300.0F : 100.0F;
 
-                                    if (d11 - d10 > Math.max(f2, Math.pow((double) (org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * (float) i * speed), 2)) && !this.isSingleplayerOwner()) {
+                                    double multiplier = GlobalConfiguration.get().anticheat.movedTooQuicklyMultiplier;
+                                    if ((d11 - d10 > Math.max(f2, Mth.square(multiplier * i * speed))
+                                        || singleMoveDist - d10 > Math.max(f2, Mth.square(multiplier * Math.min(i, 5) * speed)))
+                                        && !this.isSingleplayerOwner()) {
                                         // CraftBukkit end
                                         var failMove = this.bridge$fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY,
                                             d0, d1, d2, f, f1, true);
@@ -672,8 +708,15 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                                 this.player.jumpFromGround();
                             }
 
+                            boolean playerStandsOnSomething = this.player.verticalCollisionBelow;
                             this.player.move(MoverType.PLAYER, new Vec3(d7, d8, d9));
                             this.player.onGround = packetplayinflying.isOnGround();
+                            if (this.awaitingPositionFromClient != null) {
+                                return;
+                            }
+                            if (packetplayinflying.isOnGround() && !playerStandsOnSomething) {
+                                this.forceSendPlayerSupportBlocks();
+                            }
                             double d12 = d8;
 
                             d7 = d0 - this.player.getX();
@@ -706,7 +749,9 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                             if (movementRejected) {
                                 this.bridge$pushNoTeleportEvent();
                                 this.teleport(new PositionMoveRotation(new Vec3(d3, d4, d5), Vec3.ZERO, f, f1), Collections.emptySet()); // CraftBukkit - SPIGOT-1807: Don't call teleport event, when the client thinks the player is falling, because the chunks are not loaded on the client yet.
-                                this.player.doCheckFallDamage(this.player.getX() - d3, this.player.getY() - d4, this.player.getZ() - d5, packetplayinflying.isOnGround());
+                                this.player.updateFallDistanceAndCheckFallDamageForClientControlledEntity(
+                                    this.player.position().subtract(d3, d4, d5), packetplayinflying.isOnGround());
+                                this.player.removeLatestMovementRecording();
                             } else {
                                 // Reset to old location first
                                 this.player.snapTo(prevX, prevY, prevZ, prevYaw, prevPitch);
@@ -767,10 +812,10 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                                     && this.noBlocksAround(this.player);
                                 // CraftBukkit end
                                 this.player.level().getChunkSource().move(this.player);
-                                var vec3 = new Vec3(this.player.getX() - d3, this.player.getY() - d4, this.player.getZ() - d5);
-                                this.player.setOnGroundWithMovement(packetplayinflying.isOnGround(), vec3);
-                                this.player.doCheckFallDamage(this.player.getX() - d3, this.player.getY() - d4, this.player.getZ() - d5, packetplayinflying.isOnGround());
-                                this.player.setKnownMovement(vec3);
+                                var vec3 = this.player.position().subtract(d3, d4, d5);
+                                this.player.setOnGroundWithMovement(packetplayinflying.isOnGround(), packetplayinflying.horizontalCollision(), vec3);
+                                this.player.updateFallDistanceAndCheckFallDamageForClientControlledEntity(vec3, packetplayinflying.isOnGround());
+                                this.handlePlayerKnownMovement(vec3);
                                 if (flag) {
                                     this.player.resetFallDistance();
                                 }
@@ -885,7 +930,15 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
                 this.player.releaseUsingItem();
                 return;
             }
+            case CANCEL_USE_ITEM: {
+                this.player.cancelUsingItem();
+                if (GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) {
+                    this.player.detectEquipmentUpdates();
+                }
+                return;
+            }
             case START_DESTROY_BLOCK:
+            case CHANGE_DESTROY_DIRECTION:
             case ABORT_DESTROY_BLOCK:
             case STOP_DESTROY_BLOCK: {
                 this.player.gameMode.handleBlockBreakAction(blockposition, packetplayinblockdig_enumplayerdigtype, packetplayinblockdig.getDirection(), this.player.level().getMaxY(), packetplayinblockdig.getSequence());
@@ -1060,7 +1113,9 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
             return;
         }
         String command = "/" + s;
-        LOGGER.info(this.player.getScoreboardName() + " issued server command: " + command);
+        if (GlobalConfiguration.get().logging.commandExecution) {
+            LOGGER.info("{} issued server command: {}", this.player.getScoreboardName(), command);
+        }
 
         PlayerCommandPreprocessEvent event = new PlayerCommandPreprocessEvent(getCraftPlayer(), command, new LazyPlayerSet(server));
         this.cserver.getPluginManager().callEvent(event);
@@ -1075,40 +1130,36 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
 
     /**
      * @author IzzelAliz
-     * @reason
+     * @reason Process the original signature chain even when a plugin cancels or edits the command.
      */
     @Overwrite
-    private void performSignedChatCommand(ServerboundChatCommandSignedPacket serverboundchatcommandsignedpacket, LastSeenMessages lastseenmessages) {
-        // CraftBukkit start
-        String command = "/" + serverboundchatcommandsignedpacket.command();
-        LOGGER.info(this.player.getScoreboardName() + " issued server command: " + command);
-
+    private void performSignedChatCommand(ServerboundChatCommandSignedPacket packet, LastSeenMessages lastSeenMessages) {
+        String command = "/" + packet.command();
+        if (GlobalConfiguration.get().logging.commandExecution) {
+            LOGGER.info("{} issued server command: {}", this.player.getScoreboardName(), command);
+        }
         PlayerCommandPreprocessEvent event = new PlayerCommandPreprocessEvent(getCraftPlayer(), command, new LazyPlayerSet(server));
         this.cserver.getPluginManager().callEvent(event);
 
+        ParseBox.Result parsed = this.parseCommand(packet.command());
+        Map<String, PlayerChatMessage> signedArguments;
+        try {
+            signedArguments = this.collectSignedArguments(packet, parsed.signables(), lastSeenMessages);
+        } catch (SignedMessageChain.DecodeException e) {
+            this.handleMessageDecodeFailure(e);
+            return;
+        }
         if (event.isCancelled()) {
             return;
         }
         command = event.getMessage().substring(1);
-
-        ParseResults<CommandSourceStack> parseresults = this.parseCommand(command);
-        // CraftBukkit end
-
-        Map map;
-
-        try {
-            map = (serverboundchatcommandsignedpacket.command().equals(command)) ? this.collectSignedArguments(serverboundchatcommandsignedpacket, SignableCommand.of(parseresults), lastseenmessages) : Collections.emptyMap(); // CraftBukkit
-        } catch (SignedMessageChain.DecodeException signedmessagechain_a) {
-            this.handleMessageDecodeFailure(signedmessagechain_a);
-            return;
+        if (!command.equals(packet.command())) {
+            parsed = this.parseCommand(command);
+            signedArguments = Collections.emptyMap();
         }
-
-        CommandSigningContext.SignedArguments commandsigningcontext_a = new CommandSigningContext.SignedArguments(map);
-
-        parseresults = Commands.<CommandSourceStack>mapSource(parseresults, (commandlistenerwrapper) -> { // CraftBukkit - decompile error
-            return commandlistenerwrapper.withSigningContext(commandsigningcontext_a, this.chatMessageChain);
-        });
-        this.server.getCommands().performCommand(parseresults, command); // CraftBukkit
+        CommandSigningContext signingContext = new CommandSigningContext.SignedArguments(signedArguments);
+        CommandSourceStack source = this.player.createCommandSourceStack().withSigningContext(signingContext, this.chatMessageChain);
+        Commands.performCommand(source, parsed, command);
     }
 
     @Inject(method = "tryHandleChat", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;getChatVisibility()Lnet/minecraft/world/entity/player/ChatVisiblity;"))
@@ -1131,7 +1182,7 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
     }
 
     private void handleCommand(String s) {
-        if (SpigotConfig.logCommands) {
+        if (GlobalConfiguration.get().logging.commandExecution) {
             LOGGER.info(this.player.getScoreboardName() + " issued server command: " + s);
         }
         CraftPlayer player = this.getCraftPlayer();
@@ -1280,6 +1331,24 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
         // The close event is handled once by ServerPlayer#doCloseContainer.
     }
 
+    @WrapOperation(method = {"handleSetBeaconPacket", "handlePlaceRecipe", "handleContainerButtonClick"}, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;stillValid(Lnet/minecraft/world/entity/player/Player;)Z"), require = 3, allow = 3)
+    private boolean arclight$validateAbstractContainerMenu(AbstractContainerMenu menu, net.minecraft.world.entity.player.Player player, Operation<Boolean> original) {
+        return original.call(menu, player) && menu.bridge$validateMenu(player);
+    }
+
+    @WrapOperation(method = "handleRenameItem", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/inventory/AnvilMenu;stillValid(Lnet/minecraft/world/entity/player/Player;)Z"), require = 1, allow = 1)
+    private boolean arclight$validateAnvilMenu(AnvilMenu menu, net.minecraft.world.entity.player.Player player, Operation<Boolean> original) {
+        return original.call(menu, player) && menu.bridge$validateMenu(player);
+    }
+
+    @WrapOperation(method = "handleSelectTrade", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/inventory/MerchantMenu;stillValid(Lnet/minecraft/world/entity/player/Player;)Z"), require = 1, allow = 1)
+    private boolean arclight$validateMerchantMenu(MerchantMenu menu, net.minecraft.world.entity.player.Player player, Operation<Boolean> original) {
+        return original.call(menu, player) && menu.bridge$validateMenu(player);
+    }
+
     /**
      * @author IzzelAliz
      * @reason
@@ -1291,11 +1360,11 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
             return;
         }
         this.player.resetLastActionTime();
-        if (this.player.containerMenu.containerId == packet.containerId() && this.player.containerMenu.stillValid(this.player)) { // CraftBukkit
+        if (this.player.containerMenu.containerId == packet.containerId() && this.player.containerMenu.bridge$stillValidWithApi(this.player)) { // CraftBukkit
             boolean cancelled = this.player.isSpectator(); // CraftBukkit - see below if
             if (false/*this.player.isSpectator()*/) { // CraftBukkit
                 this.player.containerMenu.sendAllDataToRemote();
-            } else if (!this.player.containerMenu.stillValid(this.player)) {
+            } else if (!this.player.containerMenu.bridge$stillValidWithApi(this.player)) {
                 LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
             } else {
                 if (!this.player.containerMenu.isValidSlotIndex(packet.slotNum())) {
@@ -1735,7 +1804,7 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
         Location from = player.getLocation();
         Location to = new Location(this.getCraftPlayer().getWorld(), absolutePosition.position().x, absolutePosition.position().y, absolutePosition.position().z, absolutePosition.yRot(), absolutePosition.xRot());
         if (!arclight$noTeleportEvent && !from.equals(to)) {
-            PlayerTeleportEvent event = new PlayerTeleportEvent(player, from.clone(), to.clone(), cause);
+            PlayerTeleportEvent event = new PlayerTeleportEvent(player, from.clone(), to.clone(), cause, CraftEntity.relativesToAPI(relativeSet));
             this.cserver.getPluginManager().callEvent(event);
             if (event.isCancelled() || !to.equals(event.getTo())) {
                 relativeSet = Collections.emptySet();
@@ -1756,6 +1825,16 @@ public abstract class ServerGamePacketListenerImplMixin extends ServerCommonPack
         }
         this.justTeleported = true;
         DecorationOps.blackhole().invoke(positionMoveRotation, relativeSet);
+    }
+
+    @Inject(method = "teleport(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V", require = 1, allow = 1,
+        at = @At(value = "INVOKE", shift = At.Shift.AFTER, target = "Lnet/minecraft/server/level/ServerPlayer;teleportSetPosition(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V"))
+    private void arclight$positionRidersAfterTeleport(CallbackInfo ci) {
+        if (((ServerPlayerBridge) this.player).bridge$isValid()) {
+            for (Entity passenger : this.player.getIndirectPassengers()) {
+                passenger.getVehicle().positionRider(passenger);
+            }
+        }
     }
 
     public void teleport(double d0, double d1, double d2, float f, float f1, PlayerTeleportEvent.TeleportCause cause) {

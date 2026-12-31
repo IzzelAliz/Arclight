@@ -28,7 +28,7 @@ public abstract class LevelMixin_Vanilla implements LevelAccessor, WorldBridge {
 
     // @formatter:off
     @Shadow @Final public boolean isClientSide;
-    @Shadow public abstract boolean isInValidBounds(BlockPos blockPos); @Shadow public abstract boolean isDebug();
+    @Shadow public abstract boolean isInValidBounds(BlockPos blockPos);
     @Shadow public abstract LevelChunk getChunkAt(BlockPos blockPos);
     @Shadow public abstract BlockState getBlockState(BlockPos blockPos);
     @Shadow public abstract void setBlocksDirty(BlockPos blockPos, BlockState blockState, BlockState blockState2);
@@ -76,8 +76,6 @@ public abstract class LevelMixin_Vanilla implements LevelAccessor, WorldBridge {
     @Overwrite
     public boolean setBlock(BlockPos blockPos, BlockState blockState, int i, int j) {
         if (!this.isInValidBounds(blockPos)) {
-            return false;
-        } else if (!this.isClientSide && this.isDebug()) {
             return false;
         } else {
             LevelChunk levelChunk = this.getChunkAt(blockPos);

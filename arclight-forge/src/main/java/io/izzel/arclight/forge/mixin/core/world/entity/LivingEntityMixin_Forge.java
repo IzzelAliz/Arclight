@@ -2,6 +2,7 @@ package io.izzel.arclight.forge.mixin.core.world.entity;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import io.izzel.arclight.common.bridge.core.world.entity.DeathEventBridge;
 import io.izzel.arclight.common.bridge.core.world.entity.LivingEntityBridge;
 import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
@@ -33,6 +34,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Collection;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 @Mixin(LivingEntity.class)
@@ -44,6 +46,11 @@ public abstract class LivingEntityMixin_Forge extends EntityMixin_Forge implemen
 
     @Unique private transient ArclightDamageContainer arclight$shieldDamageContainer;
     @Unique private transient boolean arclight$droppingExperience;
+
+    @Inject(method = "dropAllDeathLoot", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;shouldDropLoot(Lnet/minecraft/server/level/ServerLevel;)Z"))
+    private void arclight$collectSkulls(ServerLevel level, DamageSource source, CallbackInfo ci) {
+        ((DeathEventBridge) this).bridge$collectSkulls(level, source, ((LivingEntity) (Object) this).captureDrops());
+    }
 
     @Redirect(method = "dropAllDeathLoot(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;)V", at = @At(value = "INVOKE", ordinal = 0, remap = false, target = "Lnet/minecraft/world/entity/LivingEntity;captureDrops(Ljava/util/Collection;)Ljava/util/Collection;"))
     private Collection<ItemEntity> arclight$captureIfNeed(LivingEntity livingEntity, Collection<ItemEntity> value) {
@@ -57,7 +64,7 @@ public abstract class LivingEntityMixin_Forge extends EntityMixin_Forge implemen
             // Recapture for ServerPlayerMixin#onDeath.
             this.captureDrops(collection);
         } else {
-            collection.forEach(action);
+            collection.forEach(((DeathEventBridge) this).bridge$deliverDeathDrops(action));
         }
     }
 
@@ -84,22 +91,22 @@ public abstract class LivingEntityMixin_Forge extends EntityMixin_Forge implemen
         // Forge resets the attack ticker in Player.itemAttackInteraction, after its attack hooks.
     }
 
-    @Decorate(method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F"))
-    private float arclight$forge$applyShield(LivingEntity entity, ServerLevel level, DamageSource source, float damage, @Local(allocate = "arclightDamageContainer") ArclightDamageContainer container) throws Throwable {
+    @Decorate(method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Ljava/util/Optional;"))
+    private Optional<Float> arclight$forge$applyShield(LivingEntity entity, ServerLevel level, DamageSource source, float damage, @Local(allocate = "arclightDamageContainer") ArclightDamageContainer container) throws Throwable {
         // ShieldBlockEvent now runs in applyItemBlocking, not hurtServer. Keep the
         // context scoped to this entity/call, including cancellation and exceptions.
         ArclightDamageContainer previous = this.arclight$shieldDamageContainer;
         this.arclight$shieldDamageContainer = container;
         try {
-            float blocked = (float) DecorationOps.callsite().invoke(entity, level, source, damage);
-            container.applyOffset(-blocked);
+            Optional<Float> blocked = (Optional<Float>) DecorationOps.callsite().invoke(entity, level, source, damage);
+            container.applyOffset(-blocked.orElse(0.0F));
             return blocked;
         } finally {
             this.arclight$shieldDamageContainer = previous;
         }
     }
 
-    @Decorate(method = "applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F", at = @At(value = "INVOKE", remap = false, target = "Lnet/minecraftforge/event/ForgeEventFactory;onShieldBlock(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;FLnet/minecraft/world/item/ItemStack;)Lnet/minecraftforge/event/entity/living/ShieldBlockEvent;"))
+    @Decorate(method = "applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Ljava/util/Optional;", at = @At(value = "INVOKE", remap = false, target = "Lnet/minecraftforge/event/ForgeEventFactory;onShieldBlock(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;FLnet/minecraft/world/item/ItemStack;)Lnet/minecraftforge/event/entity/living/ShieldBlockEvent;"))
     private ShieldBlockEvent arclight$forge$postApplyShield(LivingEntity blocker, DamageSource source, float originalBlocked, ItemStack blockedWith) throws Throwable {
         ArclightDamageContainer container = this.arclight$shieldDamageContainer;
         // The pending context belongs to this helper invocation, not direct calls
@@ -113,7 +120,8 @@ public abstract class LivingEntityMixin_Forge extends EntityMixin_Forge implemen
         }
         // A cancelled Forge shield event returns null; do not undo its veto.
         // Direct calls to the public blocking helper have no Bukkit damage context.
-        if (result != null && container != null && result.getBlockedDamage() == result.getOriginalBlockedDamage()) {
+        if (result != null && container != null && result.getBlockedDamage() == result.getOriginalBlockedDamage()
+            && container.hasBlockingOverride()) {
             float bukkit = -(float) container.getBukkit().getDamage(EntityDamageEvent.DamageModifier.BLOCKING);
             // Keep Forge's clamping and shieldTakesDamage decision, including zero blocking.
             result.setBlockedDamage(bukkit);

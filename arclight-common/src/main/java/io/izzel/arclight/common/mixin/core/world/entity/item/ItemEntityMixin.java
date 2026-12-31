@@ -25,6 +25,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerAttemptPickupItemEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -55,7 +56,7 @@ public abstract class ItemEntityMixin extends EntityMixin {
     }
 
     protected boolean arclight$inactiveItemExpired() {
-        return this.age >= ((WorldBridge) this.level()).bridge$spigotConfig().itemDespawnRate;
+        return this.age >= ((WorldBridge) this.level()).bridge$paperConfig().entities.spawning.itemDespawnRate;
     }
 
 
@@ -93,11 +94,13 @@ public abstract class ItemEntityMixin extends EntityMixin {
 
     @Decorate(method = "playerTouch", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/world/item/ItemStack;getCount()I"))
     private int arclight$playerPickup(ItemStack instance, Player entity, @Local(ordinal = -1) ItemStack itemstack,
-                                     @Local(allocate = "pickupFlyAtPlayer") boolean flyAtPlayer) throws Throwable {
+                                     @Local(allocate = "pickupFlyAtPlayer") boolean flyAtPlayer,
+                                     @Local(allocate = "pickupNoRoom") boolean noRoom) throws Throwable {
         var count = (int) DecorationOps.callsite().invoke(instance);
 
-        final int canHold = ((InventoryBridge) entity.getInventory()).bridge$canHold(itemstack);
+        final int canHold = entity.hasInfiniteMaterials() ? count : ((InventoryBridge) entity.getInventory()).bridge$canHold(itemstack);
         final int remaining = count - canHold;
+        noRoom = false;
         // Preserve native animation if a loader admits pickup without either Bukkit event.
         flyAtPlayer = true;
         // Attempt also fires for a full inventory, before the legacy event shrinks the stack.
@@ -141,10 +144,19 @@ public abstract class ItemEntityMixin extends EntityMixin {
             }
             this.pickupDelay = 0;
         } else if (this.pickupDelay == 0) {
-            this.pickupDelay = -1;
+            noRoom = true;
         }
-        DecorationOps.blackhole().invoke(itemstack, flyAtPlayer);
+        DecorationOps.blackhole().invoke(itemstack, flyAtPlayer, noRoom);
         return count;
+    }
+
+    // Keep Forge's earlier delay check and NeoForge's explicit pickup override intact.
+    @Decorate(method = "playerTouch", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/world/entity/item/ItemEntity;pickupDelay:I"),
+        slice = @Slice(from = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/ItemEntity;getItem()Lnet/minecraft/world/item/ItemStack;")),
+        require = 1, allow = 1)
+    private int arclight$pickupDelay(ItemEntity item, @Local(allocate = "pickupNoRoom") boolean noRoom) throws Throwable {
+        int delay = (int) DecorationOps.callsite().invoke(item);
+        return noRoom ? 1 : delay;
     }
 
     // Only gate the native success animation, not the earlier cancellation animations.
@@ -180,7 +192,7 @@ public abstract class ItemEntityMixin extends EntityMixin {
 
     @Redirect(method = "mergeWithNeighbours", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/AABB;inflate(DDD)Lnet/minecraft/world/phys/AABB;"))
     private AABB arclight$mergeRadius(AABB instance, double pX, double pY, double pZ) {
-        double radius = ((WorldBridge) level()).bridge$spigotConfig().itemMerge;
+        double radius = ((WorldBridge) level()).bridge$paperConfig().entities.behavior.mergeRadius.item;
         return instance.inflate(radius);
     }
 }

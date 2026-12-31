@@ -21,6 +21,11 @@ public abstract class ServerScoreboardMixin extends net.minecraft.world.scores.S
     @org.spongepowered.asm.mixin.Shadow
     protected abstract void setDirty();
 
+    @org.spongepowered.asm.mixin.injection.Inject(method = {"onTeamAdded", "onTeamRemoved"}, at = @At("RETURN"))
+    private void arclight$consoleTeams(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if ((Object) this == this.server.getScoreboard()) this.server.invalidateConsoleCommandData();
+    }
+
     @Override
     public boolean bridge$addPlayersToTeam(java.util.Collection<String> players, net.minecraft.world.scores.PlayerTeam team) {
         boolean anyAdded = false;

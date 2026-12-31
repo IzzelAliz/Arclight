@@ -111,4 +111,23 @@ public abstract class PiglinAiMixin {
     private static void arclight$pickup(ItemEntity itemEntity, CallbackInfoReturnable<ItemStack> cir) {
         itemEntity.bridge().bridge$pushEntityRemoveCause(EntityRemoveEvent.Cause.PICKUP);
     }
+
+    private static boolean customBarterItem(ItemStack stack, Piglin piglin) {
+        return ((PiglinBridge) piglin).bridge$getAllowedBarterItems().contains(stack.getItem());
+    }
+
+    @Decorate(method = "stopHoldingOffHandItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/piglin/PiglinAi;isBarterCurrency(Lnet/minecraft/world/item/ItemStack;)Z"))
+    private static boolean arclight$customBarter(ItemStack stack, ServerLevel level, Piglin piglin) throws Throwable {
+        return (boolean) DecorationOps.callsite().invoke(stack) || customBarterItem(stack, piglin);
+    }
+
+    @Decorate(method = "wantsToPickup", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/piglin/PiglinAi;isBarterCurrency(Lnet/minecraft/world/item/ItemStack;)Z"))
+    private static boolean arclight$pickupCurrency(ItemStack stack, Piglin piglin) throws Throwable {
+        return (boolean) DecorationOps.callsite().invoke(stack) || customBarterItem(stack, piglin);
+    }
+
+    @Decorate(method = "canAdmire", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/piglin/PiglinAi;isBarterCurrency(Lnet/minecraft/world/item/ItemStack;)Z"))
+    private static boolean arclight$admireCurrency(ItemStack stack, Piglin piglin) throws Throwable {
+        return (boolean) DecorationOps.callsite().invoke(stack) || customBarterItem(stack, piglin);
+    }
 }

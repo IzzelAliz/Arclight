@@ -104,7 +104,7 @@ public abstract class BaseSpawnerMixin implements BaseSpawnerBridge {
 
     @Decorate(method = "serverTick", inject = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/SpawnData;getEquipment()Ljava/util/Optional;"))
     private void arclight$nerf(@Local(ordinal = -1) Mob mob) {
-        if (((WorldBridge) mob.level()).bridge$spigotConfig().nerfSpawnerMobs) {
+        if (((WorldBridge) mob.level()).bridge$paperConfig().entities.spawning.spawnerMobs.nerf) {
             ((MobBridge) mob).bridge$setAware(false);
         }
     }

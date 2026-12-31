@@ -1,5 +1,6 @@
 package io.izzel.arclight.common.mixin.core.commands;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.brigadier.tree.CommandNode;
 import io.izzel.arclight.common.bridge.core.commands.CommandSourceStackBridge;
 import io.izzel.arclight.common.bridge.core.command.CommandSourceBridge;
@@ -12,6 +13,7 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.server.permissions.Permission;
@@ -100,13 +102,10 @@ public abstract class CommandSourceStackMixin implements CommandSourceStackBridg
         return this.arclight$bukkitPermissions;
     }
 
-    @Redirect(method = "broadcastToAdmins(Lnet/minecraft/network/chat/Component;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;isOp(Lnet/minecraft/server/players/NameAndId;)Z"))
-    private boolean arclight$feedbackPermission(PlayerList instance, NameAndId nameAndId) {
-        if (nameAndId.id() == null) {
-            return false;
-        }
-        var player = instance.getPlayer(nameAndId.id());
-        return player != null && ((ServerPlayerBridge) player).bridge$getBukkitEntity().hasPermission("minecraft.admin.command_feedback");
+    @Redirect(method = "broadcastToAdmins(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/commands/CommandSource;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;isOp(Lnet/minecraft/server/players/NameAndId;)Z"), require = 1, allow = 1)
+    private static boolean arclight$feedbackPermission(PlayerList instance, NameAndId nameAndId, @Local ServerPlayer player) {
+        return ((ServerPlayerBridge) player).bridge$getBukkitEntity().hasPermission("minecraft.admin.command_feedback");
     }
 
     public boolean hasPermission(int i, String bukkitPermission) {

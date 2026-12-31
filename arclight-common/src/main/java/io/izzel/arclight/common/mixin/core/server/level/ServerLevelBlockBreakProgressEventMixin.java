@@ -5,7 +5,6 @@ import io.izzel.arclight.mixin.Decorate;
 import io.papermc.paper.event.block.BlockBreakProgressUpdateEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,7 +23,7 @@ public abstract class ServerLevelBlockBreakProgressEventMixin {
         // Client-only entity ids do not represent server-side breaking progress.
         if (entity != null) {
             new BlockBreakProgressUpdateEvent(CraftBlock.at((ServerLevel) (Object) this, pos),
-                Mth.clamp(progress, 0, 10) / 10.0F, ((EntityBridge) entity).bridge$getBukkitEntity()).callEvent();
+                Math.clamp(progress, 0, 10) / 10.0F, ((EntityBridge) entity).bridge$getBukkitEntity()).callEvent();
         }
     }
 }

@@ -1,16 +1,18 @@
 package io.izzel.arclight.common.mixin.core.server;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.izzel.arclight.common.bridge.core.server.ServerTickRateManagerBridge;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerTickRateManager;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.Supplier;
@@ -21,7 +23,7 @@ public abstract class ServerTickRateManagerMixin implements ServerTickRateManage
     // @formatter:off
     @Shadow public abstract boolean isSprinting();
     @Shadow public abstract boolean requestGameToSprint(int time);
-    @Shadow public abstract boolean stopSprinting();
+    @Shadow public abstract boolean stopSprinting(CommandSourceStack source);
     // @formatter:on
 
     private boolean arclight$sendLog = true;
@@ -48,7 +50,8 @@ public abstract class ServerTickRateManagerMixin implements ServerTickRateManage
         return interrupted;
     }
 
-    @Inject(method = "finishTickSprint()V", at = @At("RETURN"))
+    @Inject(method = "finishTickSprint(Lnet/minecraft/commands/CommandSourceStack;)V", at = @At(value = "FIELD",
+        target = "Lnet/minecraft/server/ServerTickRateManager;remainingSprintTicks:J", opcode = Opcodes.PUTFIELD), require = 1, allow = 1)
     private void arclight$finishSprint(CallbackInfo ci) {
         this.silent = false;
     }
@@ -56,17 +59,22 @@ public abstract class ServerTickRateManagerMixin implements ServerTickRateManage
     public boolean stopSprinting(boolean sendLog) {
         try {
             arclight$sendLog = sendLog;
-            return this.stopSprinting();
+            return this.stopSprinting(null);
         } finally {
             arclight$sendLog = true;
         }
     }
 
-    @Redirect(method = "finishTickSprint", at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/CommandSourceStack;sendSuccess(Ljava/util/function/Supplier;Z)V"))
-    private void arclight$send(CommandSourceStack source, Supplier<Component> supplier, boolean flag) {
-        if (this.arclight$sendLog && !this.silent) {
-            source.sendSuccess(supplier, flag);
-        }
+    @WrapWithCondition(method = "finishTickSprint", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/commands/CommandSourceStack;sendSuccess(Ljava/util/function/Supplier;Z)V"), require = 1)
+    private boolean arclight$send(CommandSourceStack source, Supplier<Component> supplier, boolean flag) {
+        return this.arclight$sendLog && !this.silent;
+    }
+
+    @WrapWithCondition(method = "finishTickSprint", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/commands/CommandSourceStack;sendSuccessAsServer(Lnet/minecraft/server/MinecraftServer;Ljava/util/function/Supplier;Z)V"), require = 1)
+    private boolean arclight$sendAsServer(MinecraftServer server, Supplier<Component> supplier, boolean flag) {
+        return this.arclight$sendLog && !this.silent;
     }
 
     public boolean requestGameToSprint(int time, boolean silent) {

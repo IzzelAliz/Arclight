@@ -37,8 +37,7 @@ public class ServerLevel_EntityCallbacksMixin {
             SavedDataStorage worldData = ArclightServer.getMinecraftServer().getDataStorage();
             for (var savedData : worldData.cache.values()) {
                 if (savedData.orElse(null) instanceof MapItemSavedData map) {
-                    map.carriedByPlayers.remove(player);
-                    ((MapItemSavedDataBridge) map).bridge$getCarriedBy().removeIf(holdingPlayer -> holdingPlayer.player == entity);
+                    ((MapItemSavedDataBridge) map).bridge$removeHolder(player);
                 }
             }
         }

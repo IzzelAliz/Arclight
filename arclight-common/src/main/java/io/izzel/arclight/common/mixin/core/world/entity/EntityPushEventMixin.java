@@ -30,10 +30,10 @@ public abstract class EntityPushEventMixin {
 
     // The native finite-input branch has already passed here. Dispatch before reading
     // current velocity, so plugin velocity changes and edited increments both survive.
-    @Decorate(method = "push(DDD)V", inject = true, at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/Entity;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"),
+    @Decorate(method = "push(DDD)V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/Entity;addDeltaMovement(DDD)V"),
         require = 1, allow = 1)
-    private void arclight$attackPush(double x, double y, double z) throws Throwable {
+    private void arclight$attackPush(Entity entity, double x, double y, double z) throws Throwable {
         Entity attacker = this.arclight$attackPushSource;
         // Claim before dispatch: an ordinary push from a listener is not this attack.
         this.arclight$attackPushSource = null;
@@ -51,7 +51,7 @@ public abstract class EntityPushEventMixin {
             y = knockback.getY();
             z = knockback.getZ();
         }
-        DecorationOps.blackhole().invoke(x, y, z);
+        DecorationOps.callsite().invoke(entity, x, y, z);
     }
 
     @Mixin(Player.class)

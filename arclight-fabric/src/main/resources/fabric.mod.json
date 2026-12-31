@@ -19,7 +19,7 @@
   ],
   "depends": {
     "fabricloader": ">=0.16",
-    "fabric-permissions-api-v0": ">=0.7.0"
+    "fabric-permissions-api-v0": ">=0.7.2"
   },
   "entrypoints": {
     "main": [

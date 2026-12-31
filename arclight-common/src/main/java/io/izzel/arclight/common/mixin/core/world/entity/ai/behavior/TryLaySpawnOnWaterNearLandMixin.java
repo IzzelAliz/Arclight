@@ -10,10 +10,9 @@ import net.minecraft.world.entity.ai.behavior.TryLaySpawnOnFluidNearLand;
 import net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FrogspawnBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.FluidTags;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -35,8 +34,8 @@ public class TryLaySpawnOnWaterNearLandMixin {
 
                         for (Direction direction : Direction.Plane.HORIZONTAL) {
                             BlockPos blockPos2 = blockPos.relative(direction);
-                            if (serverLevel.getBlockState(blockPos2).getCollisionShape(serverLevel, blockPos2).getFaceShape(Direction.UP).isEmpty() && (serverLevel.getFluidState(blockPos2).is(FluidTags.SUPPORTS_FROGSPAWN)
-                                || serverLevel.getBlockState(blockPos2).is(BlockTags.SUPPORTS_FROGSPAWN))) {
+                            if (serverLevel.getBlockState(blockPos2).getCollisionShape(serverLevel, blockPos2).getFaceShape(Direction.UP).isEmpty()
+                                && FrogspawnBlock.supportsFrogSpawn(serverLevel, blockPos2)) {
                                 BlockPos blockPos3 = blockPos2.above();
                                 if (serverLevel.getBlockState(blockPos3).isAir()) {
                                     BlockState blockState = block.defaultBlockState();
@@ -44,9 +43,9 @@ public class TryLaySpawnOnWaterNearLandMixin {
                                         memoryAccessor3.erase();
                                         return true;
                                     }
-                                    serverLevel.setBlock(blockPos3, blockState, 3);
+                                    serverLevel.setBlockAndUpdate(blockPos3, blockState);
                                     serverLevel.gameEvent(GameEvent.BLOCK_PLACE, blockPos3, GameEvent.Context.of(livingEntity, blockState));
-                                    serverLevel.playSound(null, livingEntity, SoundEvents.FROG_LAY_SPAWN, SoundSource.BLOCKS, 1.0F, 1.0F);
+                                    serverLevel.playSound(null, livingEntity, SoundEvents.FROG_LAY_SPAWN, SoundSource.BLOCKS);
                                     memoryAccessor3.erase();
                                     return true;
                                 }

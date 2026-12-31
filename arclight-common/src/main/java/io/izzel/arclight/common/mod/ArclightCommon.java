@@ -1,6 +1,7 @@
 package io.izzel.arclight.common.mod;
 
 import com.google.common.graph.Graph;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.Set;
 
@@ -11,6 +12,8 @@ public class ArclightCommon {
         byte[] platformRemapClass(byte[] cl);
 
         boolean isModLoaded(String modid);
+
+        CustomPacketPayload registerChannelsPayload(byte[] payload);
 
         /**
          * This is here because Fabric and NeoForge use different version of Guava.

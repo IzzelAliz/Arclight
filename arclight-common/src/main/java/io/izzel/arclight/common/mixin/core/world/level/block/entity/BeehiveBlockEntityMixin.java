@@ -158,10 +158,10 @@ public abstract class BeehiveBlockEntityMixin extends BlockEntityMixin implement
         throw DecorationOps.jumpToCodeBlockEnd();
     }
 
-    @WrapOperation(method = "releaseOccupant", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"))
-    private static void arclight$deferExitSound(Level world, Entity source, BlockPos pos, SoundEvent sound, SoundSource category, float volume, float pitch, Operation<Void> original, @Share("releaseEffects") LocalRef<List<Runnable>> effects) {
+    @WrapOperation(method = "releaseOccupant", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;)V"))
+    private static void arclight$deferExitSound(Level world, Entity source, BlockPos pos, SoundEvent sound, SoundSource category, Operation<Void> original, @Share("releaseEffects") LocalRef<List<Runnable>> effects) {
         List<Runnable> pending = new ArrayList<>();
-        pending.add(() -> original.call(world, source, pos, sound, category, volume, pitch));
+        pending.add(() -> original.call(world, source, pos, sound, category));
         effects.set(pending);
     }
 

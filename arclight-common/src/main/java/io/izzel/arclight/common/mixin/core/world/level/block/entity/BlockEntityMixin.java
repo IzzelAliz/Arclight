@@ -94,10 +94,34 @@ public abstract class BlockEntityMixin implements BlockEntityBridge {
         arclight$appliedSet = set;
     }
 
+    @org.spongepowered.asm.mixin.Unique protected boolean arclight$virtual;
+
+    @Override
+    public boolean bridge$isVirtual() {
+        return this.arclight$virtual;
+    }
+
+    @Override
+    public void bridge$markVirtual() {
+        this.arclight$virtual = true;
+    }
+
+    @Inject(method = "setChanged()V", at = @At("HEAD"), cancellable = true, require = 1, allow = 1)
+    private void arclight$skipVirtualBroadcast(CallbackInfo ci) {
+        if (this.arclight$virtual) {
+            ci.cancel();
+        }
+    }
+
     public InventoryHolder getOwner() {
-        if (this.level == null) return null;
+        return this.bridge$getOwner(true);
+    }
+
+    @Override
+    public InventoryHolder bridge$getOwner(boolean useSnapshot) {
+        if (this.level == null || this.arclight$virtual) return null;
         org.bukkit.block.Block block = CraftBlock.at(this.level, this.worldPosition);
-        org.bukkit.block.BlockState state = block.getState();
+        org.bukkit.block.BlockState state = block.getState(useSnapshot);
         if (state instanceof InventoryHolder) return (InventoryHolder) state;
         return null;
     }

@@ -1,0 +1,12 @@
+diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java b/paper-server/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
+--- a/paper-server/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
++++ b/paper-server/src/main/java/org/bukkit/craftbukkit/map/CraftMapRenderer.java
+@@ -43,7 +43,7 @@
+             String key = entry.getKey();
+             MapDecoration decoration = entry.getValue();
+             if (isPlayerMarker(decoration.type())) {
+-                if (io.papermc.paper.FeatureHooks.isMapMarkerHiddenFrom(this.worldMap, key, player.getName())) continue;
++                if (((io.izzel.arclight.common.bridge.core.world.level.saveddata.maps.MapItemSavedDataBridge) this.worldMap).bridge$isMarkerHiddenFrom(key, player.getName())) continue;
+                 // If this cursor is for a player check visibility with vanish system
+                 Player other = Bukkit.getPlayerExact(key);
+                 if (other != null && !player.canSee(other)) {

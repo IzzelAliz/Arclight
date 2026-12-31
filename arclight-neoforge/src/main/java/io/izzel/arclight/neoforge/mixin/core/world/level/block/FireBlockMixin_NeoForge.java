@@ -1,17 +1,15 @@
 package io.izzel.arclight.neoforge.mixin.core.world.level.block;
 
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import io.izzel.arclight.common.bridge.core.world.level.block.FireBlockBridge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.FireBlock;
-import net.minecraft.world.level.block.TntBlock;
-import org.bukkit.Bukkit;
-import org.bukkit.block.Block;
-import org.bukkit.craftbukkit.block.CraftBlock;
-import org.bukkit.craftbukkit.event.CraftEventFactory;
-import org.bukkit.event.block.BlockBurnEvent;
-import org.bukkit.event.block.TNTPrimeEvent;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,18 +18,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(FireBlock.class)
 public class FireBlockMixin_NeoForge {
 
-    @Inject(method = "checkBurnOut", cancellable = true, at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
-    private void arclight$blockBurn(Level worldIn, BlockPos pos, int chance, RandomSource random, int age, Direction face, CallbackInfo ci) {
-        Block theBlock = CraftBlock.at(worldIn, pos);
-        Block sourceBlock = CraftBlock.at(worldIn, pos.relative(face));
-        BlockBurnEvent event = new BlockBurnEvent(theBlock, sourceBlock);
-        Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) {
+    @Inject(method = "checkBurnOut", cancellable = true, require = 1, allow = 1,
+        at = @At(value = "INVOKE", remap = false, target = "Lnet/minecraft/world/level/block/state/BlockState;onCaughtFire(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)Z"))
+    private void arclight$blockBurn(Level level, BlockPos pos, int chance, RandomSource random, int age, Direction face,
+            CallbackInfo ci, @Local BlockState oldState, @Share(value = "source", namespace = "arclight:burn") LocalRef<BlockPos> source) {
+        BlockPos sourcePos = pos.relative(face);
+        if (!FireBlockBridge.allowBurn(level, pos, sourcePos, oldState)) {
             ci.cancel();
             return;
         }
-        if (worldIn.getBlockState(pos).getBlock() instanceof TntBlock && !CraftEventFactory.callTNTPrimeEvent(worldIn, pos, TNTPrimeEvent.PrimeCause.FIRE, null, pos.relative(face))) {
-            ci.cancel();
-        }
+        source.set(sourcePos);
     }
 }

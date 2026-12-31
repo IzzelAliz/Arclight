@@ -1,6 +1,7 @@
 package io.izzel.arclight.common.mixin.core.world.entity.monster;
 
 import com.destroystokyo.paper.event.entity.CreeperIgniteEvent;
+import io.izzel.arclight.common.bridge.core.world.entity.DeathEventBridge;
 import io.izzel.arclight.common.bridge.core.world.entity.monster.CreeperBridge;
 import io.izzel.arclight.common.bridge.core.world.damagesource.DamageSourceBridge;
 import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
@@ -16,6 +17,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -49,9 +51,22 @@ public abstract class CreeperMixin extends PathfinderMobMixin implements Creeper
     @Shadow public int explosionRadius;
     @Shadow protected abstract void spawnLingeringCloud();
     @Shadow private int swell;
+    @Shadow private boolean droppedSkulls;
     @Shadow public abstract boolean isPowered();
     @Shadow public abstract boolean isIgnited();
     // @formatter:on
+
+    @Override
+    public boolean bridge$canDropSkull(ServerLevel level) {
+        return this.shouldDropLoot(level) && this.isPowered() && !this.droppedSkulls;
+    }
+
+    // The victim already rolled the charged creeper table inside death capture.
+    @Decorate(method = "killedEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/monster/Creeper;shouldDropLoot(Lnet/minecraft/server/level/ServerLevel;)Z"))
+    private boolean arclight$skipCapturedSkulls(Creeper creeper, ServerLevel level, ServerLevel deathLevel, LivingEntity victim) throws Throwable {
+        if (((DeathEventBridge) victim).bridge$deathLootMoved()) return false;
+        return (boolean) DecorationOps.callsite().invoke(creeper, level);
+    }
 
     public Entity entityIgniter; // CraftBukkit
     @Override

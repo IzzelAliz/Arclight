@@ -9,6 +9,10 @@ import java.util.List;
 
 public interface FishingHookBridge {
 
+    float bridge$getMaxFishHookDistance();
+
+    void bridge$setMaxFishHookDistance(float distance);
+
     void bridge$resetTimeUntilLured();
 
     net.minecraft.world.InteractionHand bridge$getRetrieveHand();

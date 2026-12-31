@@ -53,6 +53,13 @@ public abstract class ServerConfigurationPacketListenerImplMixin extends ServerC
     @Shadow private ClientInformation clientInformation;
 
     @Shadow @Final private Queue<ConfigurationTask> configurationTasks;
+    @Shadow private ConfigurationTask currentTask;
+
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "handleSelectKnownPacks", require = 1, allow = 1,
+        at = @At(value = "FIELD", ordinal = 0, target = "Lnet/minecraft/server/network/ServerConfigurationPacketListenerImpl;synchronizeRegistriesTask:Lnet/minecraft/server/network/config/SynchronizeRegistriesTask;"))
+    private net.minecraft.server.network.config.SynchronizeRegistriesTask arclight$validateTask(net.minecraft.server.network.config.SynchronizeRegistriesTask task) {
+        return task == this.currentTask ? task : null;
+    }
 
     public PaperPlayerConfigurationConnection paperConnection;
     @Unique private PaperConfigurationTask arclight$configurationTask;
@@ -158,6 +165,7 @@ public abstract class ServerConfigurationPacketListenerImplMixin extends ServerC
 
     @Decorate(method = {"startConfiguration", "runConfiguration", "vanillaStart"}, require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;serverLinks()Lnet/minecraft/server/ServerLinks;"))
     private ServerLinks arclight$sendLinksEvent(MinecraftServer instance) throws Throwable {
+        this.paperConnection.sendSupportedChannels();
         var links = (ServerLinks) DecorationOps.callsite().invoke(instance);
         var wrapper = new CraftServerLinks(links);
         var event = new PlayerLinksSendEvent(this.bridge$getConfigurationConnection(), wrapper);

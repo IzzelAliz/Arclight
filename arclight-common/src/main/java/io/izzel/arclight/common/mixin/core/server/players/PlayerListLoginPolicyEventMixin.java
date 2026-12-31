@@ -6,15 +6,14 @@ import io.izzel.arclight.common.bridge.core.server.players.PlayerListLoginPolicy
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import io.papermc.paper.event.player.PlayerServerFullCheckEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.server.players.ServerOpList;
 import org.jetbrains.annotations.Nullable;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -43,12 +42,12 @@ public abstract class PlayerListLoginPolicyEventMixin implements PlayerListLogin
     @Override
     public @Nullable Component bridge$checkFullServerLogin(NameAndId profile) {
         boolean shouldKick = this.players.size() >= this.getMaxPlayers() && !this.canBypassPlayerLimit(profile);
-        return this.arclight$fullServerLoginResult(profile, shouldKick, Component.translatable("multiplayer.disconnect.server_full"));
+        return this.arclight$fullServerLoginResult(profile, shouldKick, null);
     }
 
     @Unique
     private @Nullable Component arclight$whitelistLoginResult(NameAndId profile, boolean whitelisted) {
-        var configuredMessage = LegacyComponentSerializer.legacySection().deserialize(SpigotConfig.whitelistMessage);
+        var configuredMessage = GlobalConfiguration.get().messages.kick.whitelist;
         var event = new ProfileWhitelistVerifyEvent(new CraftPlayerProfile(profile), this.isUsingWhitelist(),
             whitelisted, ((StoredUserListContainsAccessor) this.ops).arclight$contains(profile), configuredMessage);
         event.callEvent();
@@ -56,8 +55,10 @@ public abstract class PlayerListLoginPolicyEventMixin implements PlayerListLogin
     }
 
     @Unique
-    private @Nullable Component arclight$fullServerLoginResult(NameAndId profile, boolean shouldKick, Component message) {
-        var event = new PlayerServerFullCheckEvent(new CraftPlayerProfile(profile), PaperAdventure.asAdventure(message), shouldKick);
+    private @Nullable Component arclight$fullServerLoginResult(NameAndId profile, boolean shouldKick, @Nullable Component message) {
+        var kickMessage = message == null || message.equals(Component.translatable("multiplayer.disconnect.server_full"))
+            ? GlobalConfiguration.get().messages.kick.serverFull : PaperAdventure.asAdventure(message);
+        var event = new PlayerServerFullCheckEvent(new CraftPlayerProfile(profile), kickMessage, shouldKick);
         event.callEvent();
         return event.isAllowed() ? null : PaperAdventure.asVanilla(event.kickMessage());
     }
@@ -80,8 +81,7 @@ public abstract class PlayerListLoginPolicyEventMixin implements PlayerListLogin
         at = @At("RETURN"), slice = @Slice(from = @At(value = "FIELD", target = "Lnet/minecraft/server/players/PlayerList;players:Ljava/util/List;")),
         require = 1, allow = 2)
     private void arclight$verifyFullServerLogin(Component result, SocketAddress address, NameAndId profile) throws Throwable {
-        result = this.arclight$fullServerLoginResult(profile, result != null,
-            result == null ? Component.translatable("multiplayer.disconnect.server_full") : result);
+        result = this.arclight$fullServerLoginResult(profile, result != null, result);
         DecorationOps.callsite().invoke(result);
     }
 }

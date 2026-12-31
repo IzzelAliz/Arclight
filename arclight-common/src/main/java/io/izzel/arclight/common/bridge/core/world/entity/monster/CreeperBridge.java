@@ -1,8 +1,11 @@
 package io.izzel.arclight.common.bridge.core.world.entity.monster;
 
 import io.izzel.arclight.common.bridge.core.world.entity.MobBridge;
+import net.minecraft.server.level.ServerLevel;
 
 public interface CreeperBridge extends MobBridge {
+
+    boolean bridge$canDropSkull(ServerLevel level);
 
     void bridge$setPowered(boolean power);
 

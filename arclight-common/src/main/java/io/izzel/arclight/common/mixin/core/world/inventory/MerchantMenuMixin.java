@@ -1,6 +1,7 @@
 package io.izzel.arclight.common.mixin.core.world.inventory;
 
 import io.izzel.arclight.common.bridge.core.world.entity.player.PlayerBridge;
+import io.izzel.arclight.common.bridge.core.world.inventory.MerchantContainerBridge;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
@@ -39,6 +40,7 @@ public abstract class MerchantMenuMixin extends AbstractContainerMenuMixin {
         if (!this.arclight$canMoveTradeResult(stack, start, end, backwards)) {
             return (boolean) DecorationOps.cancel().invoke(ItemStack.EMPTY);
         }
+        slot.setChanged();
         slot.onTake(player, stack);
         if (stack.isEmpty()) {
             slot.set(ItemStack.EMPTY);
@@ -97,6 +99,7 @@ public abstract class MerchantMenuMixin extends AbstractContainerMenuMixin {
     @Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/trading/Merchant;)V", at = @At("RETURN"))
     public void arclight$init(int id, Inventory inventory, Merchant merchant, CallbackInfo ci) {
         this.inventory = inventory;
+        ((MerchantContainerBridge) this.tradeContainer).bridge$setMerchantMenu((MerchantMenu) (Object) this);
     }
 
     @Inject(method = "playTradeSound", cancellable = true, at = @At("HEAD"))

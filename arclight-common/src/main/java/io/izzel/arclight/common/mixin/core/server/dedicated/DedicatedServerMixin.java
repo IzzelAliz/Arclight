@@ -5,9 +5,11 @@ import io.izzel.arclight.common.bridge.core.server.dedicated.DedicatedServerBrid
 import io.izzel.arclight.common.mixin.core.server.MinecraftServerMixin;
 import io.izzel.arclight.common.mod.server.ArclightServer;
 import io.izzel.arclight.common.mod.server.world.WorldCreationContext;
+import io.izzel.arclight.mixin.Decorate;
+import io.izzel.arclight.mixin.DecorationOps;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.server.ConsoleInput;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.dedicated.DedicatedServer;
@@ -85,7 +87,6 @@ public abstract class DedicatedServerMixin extends MinecraftServerMixin implemen
         return source.getCommandResponse();
     }
 
-    @Shadow @Final private List<ConsoleInput> consoleInput;
     @Shadow @Final @org.spongepowered.asm.mixin.Mutable private net.minecraft.server.dedicated.DedicatedServerSettings settings;
 
     @Override
@@ -96,21 +97,18 @@ public abstract class DedicatedServerMixin extends MinecraftServerMixin implemen
     }
 
 
-    /**
-     * @author IzzelAliz
-     * @reason Process queued console commands through Bukkit on the server thread.
-     */
-    @Overwrite
-    public void handleConsoleInputs() {
-        while (!this.consoleInput.isEmpty()) {
-            ConsoleInput input = this.consoleInput.remove(0);
-            ServerCommandEvent event = new ServerCommandEvent(this.console, input.msg);
-            this.server.getPluginManager().callEvent(event);
-            if (event.isCancelled()) {
-                continue;
-            }
-            this.arclight$dispatchServerCommand(this.console, event.getCommand());
+    @Decorate(method = "handleConsoleInputs()V", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/Commands;performPrefixedCommand(Lnet/minecraft/commands/CommandSourceStack;Ljava/lang/String;)V"))
+    private void arclight$consoleCommand(Commands commands, CommandSourceStack source, String input) throws Throwable {
+        ServerCommandEvent event = new ServerCommandEvent(this.console, input);
+        if (!event.callEvent()) {
+            return;
         }
+        if (this.console.isConversing()) {
+            this.console.acceptConversationInput(event.getCommand());
+            return;
+        }
+        DecorationOps.callsite().invoke(commands, source, event.getCommand());
     }
 
     @Unique

@@ -1,5 +1,7 @@
 package io.izzel.arclight.common.mixin.optimization.general;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.izzel.arclight.common.mod.compat.ModIds;
 import io.izzel.arclight.common.mod.mixins.annotation.LoadIfMod;
 import net.minecraft.util.ClassInstanceMultiMap;
@@ -30,14 +32,14 @@ public class ClassInstanceMultiMapMixin<T> {
 
     private static final ArrayList<?> EMPTY_LIST = new ArrayList<>();
 
-    @Redirect(method = "<init>", at = @At(value = "INVOKE", remap = false, target = "Lcom/google/common/collect/Maps;newHashMap()Ljava/util/HashMap;"))
-    private HashMap<Class<?>, List<T>> optimization$dropClass() {
+    @WrapOperation(method = "<init>(Ljava/lang/Class;)V", at = @At(value = "NEW", remap = false, target = "()Ljava/util/HashMap;"), require = 1, allow = 1)
+    private HashMap<Class<?>, List<T>> optimization$dropClass(Operation<HashMap<Class<?>, List<T>>> original) {
         return null;
     }
 
     @SuppressWarnings("unchecked")
-    @Redirect(method = "<init>", at = @At(value = "INVOKE", remap = false, target = "Lcom/google/common/collect/Lists;newArrayList()Ljava/util/ArrayList;"))
-    private ArrayList<T> optimization$dropList() {
+    @WrapOperation(method = "<init>(Ljava/lang/Class;)V", at = @At(value = "NEW", remap = false, target = "()Ljava/util/ArrayList;"), require = 1, allow = 1)
+    private ArrayList<T> optimization$dropList(Operation<ArrayList<T>> original) {
         return (ArrayList<T>) EMPTY_LIST;
     }
 

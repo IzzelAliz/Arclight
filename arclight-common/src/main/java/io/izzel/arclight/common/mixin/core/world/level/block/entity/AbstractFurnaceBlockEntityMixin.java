@@ -37,6 +37,7 @@ import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.ArrayList;
@@ -57,18 +58,18 @@ public abstract class AbstractFurnaceBlockEntityMixin extends BaseContainerBlock
 
     public List<HumanEntity> transaction = new ArrayList<>();
     private int maxStack = MAX_STACK;
-    private net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> recipeType; // Paper added
+    @Unique private net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> arclight$recipeType; // Paper added
 
     @org.spongepowered.asm.mixin.injection.Inject(method = "<init>", at = @At("RETURN"))
     private void arclight$captureRecipeType(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos, BlockState state,
             net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> recipeType,
             org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-        this.recipeType = recipeType;
+        this.arclight$recipeType = recipeType;
     }
 
     @Override
     public net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> bridge$getRecipeType() {
-        return this.recipeType;
+        return this.arclight$recipeType;
     }
 
     @Decorate(method = "serverTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;getBurnDuration(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;)I"))

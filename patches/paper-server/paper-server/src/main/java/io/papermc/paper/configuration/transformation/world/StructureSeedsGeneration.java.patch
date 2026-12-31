@@ -1,0 +1,18 @@
+--- a/paper-server/src/main/java/io/papermc/paper/configuration/transformation/world/StructureSeedsGeneration.java
++++ b/paper-server/src/main/java/io/papermc/paper/configuration/transformation/world/StructureSeedsGeneration.java
+@@ -1,6 +1,5 @@
+ package io.papermc.paper.configuration.transformation.world;
+ 
+-import com.mojang.logging.LogUtils;
+ import io.leangen.geantyref.TypeToken;
+ import io.papermc.paper.configuration.Configurations;
+ import it.unimi.dsi.fastutil.objects.Reference2LongMap;
+@@ -31,7 +30,7 @@
+     public static final String GENERATE_KEY = "generate-random-seeds-for-all";
+     public static final String STRUCTURE_SETS_KEY = "structure-sets";
+ 
+-    private static final Logger LOGGER = LogUtils.getClassLogger();
++    private static final Logger LOGGER = org.slf4j.LoggerFactory.getLogger(StructureSeedsGeneration.class.getSimpleName());
+     private static final TypeToken<Reference2LongMap<Holder<StructureSet>>> MAP_TYPE = new TypeToken<>() {};
+ 
+     private final Identifier worldKey;

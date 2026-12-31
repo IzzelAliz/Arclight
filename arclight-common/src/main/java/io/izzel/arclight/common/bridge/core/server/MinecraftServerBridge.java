@@ -19,6 +19,10 @@ public interface MinecraftServerBridge {
 
     ConsoleCommandSender bridge$getConsole();
 
+    void invalidateConsoleCommandTree();
+
+    void invalidateConsoleCommandData();
+
     void bridge$setServer(CraftServer server);
 
     CraftServer bridge$getServer();

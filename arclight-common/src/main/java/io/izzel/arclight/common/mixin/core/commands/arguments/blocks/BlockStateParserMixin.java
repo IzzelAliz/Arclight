@@ -2,7 +2,7 @@ package io.izzel.arclight.common.mixin.core.commands.arguments.blocks;
 
 import com.mojang.brigadier.StringReader;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.spongepowered.asm.mixin.Final;
@@ -24,7 +24,7 @@ public class BlockStateParserMixin {
     // @formatter:on
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void arclight$init(HolderLookup<Block> registry, StringReader readerIn, boolean forTesting, boolean allowTags, CallbackInfo ci) {
+    private void arclight$init(HolderGetter<Block> blocks, StringReader reader, boolean forTesting, boolean allowNbt, CallbackInfo ci) {
         this.properties = new LinkedHashMap<>(properties);
     }
 }

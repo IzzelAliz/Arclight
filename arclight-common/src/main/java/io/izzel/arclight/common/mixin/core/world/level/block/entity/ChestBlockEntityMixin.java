@@ -9,6 +9,9 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.InventoryHolder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +25,14 @@ public abstract class ChestBlockEntityMixin extends BaseContainerBlockEntityMixi
 
     public List<HumanEntity> transaction = new ArrayList<>();
     private int maxStack = IInventoryBridge.MAX_STACK;
+
+    @Inject(method = {"startOpen(Lnet/minecraft/world/entity/ContainerUser;)V", "stopOpen(Lnet/minecraft/world/entity/ContainerUser;)V"},
+        at = @At("HEAD"), cancellable = true, require = 2, allow = 2)
+    private void arclight$skipVirtualOpeners(CallbackInfo ci) {
+        if (this.arclight$virtual) {
+            ci.cancel();
+        }
+    }
 
     @Override
     public List<ItemStack> getContents() {

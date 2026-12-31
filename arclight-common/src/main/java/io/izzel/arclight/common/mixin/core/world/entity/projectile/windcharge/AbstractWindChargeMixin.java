@@ -22,9 +22,4 @@ public abstract class AbstractWindChargeMixin extends AbstractHurtingProjectileM
     private void arclight$hit(HitResult hitResult, CallbackInfo ci) {
         bridge$pushEntityRemoveCause(EntityRemoveEvent.Cause.HIT);
     }
-
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/hurtingprojectile/windcharge/AbstractWindCharge;explode(Lnet/minecraft/world/phys/Vec3;)V", shift = At.Shift.AFTER))
-    private void arclight$outOfWorld(CallbackInfo ci) {
-        bridge$pushEntityRemoveCause(EntityRemoveEvent.Cause.OUT_OF_WORLD);
-    }
 }

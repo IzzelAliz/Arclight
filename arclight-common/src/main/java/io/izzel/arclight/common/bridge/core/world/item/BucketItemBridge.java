@@ -3,10 +3,14 @@ package io.izzel.arclight.common.bridge.core.world.item;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 public interface BucketItemBridge {
+    boolean arclight$allowBucketEmpty(@Nullable LivingEntity user, Level level, BlockPos pos, @Nullable ItemStack bucket);
+
     @Nullable Direction arclight$getDirection();
     void arclight$setDirection(@Nullable Direction value);
 

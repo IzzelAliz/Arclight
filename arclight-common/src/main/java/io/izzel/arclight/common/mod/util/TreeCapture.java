@@ -1,10 +1,12 @@
 package io.izzel.arclight.common.mod.util;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.bukkit.craftbukkit.block.CapturedBlockState;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -16,6 +18,7 @@ public final class TreeCapture {
 
     private static final class Frame {
         final LinkedHashMap<BlockPos, CapturedBlockState> states = new LinkedHashMap<>();
+        List<ItemEntity> drops;
     }
 
     public record Result<T>(T value, List<CapturedBlockState> states) {}
@@ -34,15 +37,16 @@ public final class TreeCapture {
     }
 
     /** Only a newly owned, now-closed root exposes proposals. Joined calls expose none. */
-    public record JoinResult<T>(T value, List<CapturedBlockState> states, boolean ownedRoot) {}
+    public record JoinResult<T>(T value, List<CapturedBlockState> states, boolean ownedRoot, List<ItemEntity> drops) {}
 
     /** Reuse this Level's active frame, or own a root. Explicit capture() remains isolated. */
     public <T> JoinResult<T> captureOrJoin(Supplier<T> action) {
         Objects.requireNonNull(action, "action");
         if (current != null) {
-            return new JoinResult<>(action.get(), List.of(), false);
+            return new JoinResult<>(action.get(), List.of(), false, List.of());
         }
         Frame root = new Frame();
+        root.drops = new ArrayList<>();
         current = root;
         T value;
         try {
@@ -50,7 +54,13 @@ public final class TreeCapture {
         } finally {
             current = null;
         }
-        return new JoinResult<>(value, List.copyOf(root.states.values()), true);
+        return new JoinResult<>(value, List.copyOf(root.states.values()), true, root.drops);
+    }
+
+    public boolean deferDrops(List<ItemEntity> drops) {
+        if (current == null || current.drops == null) return false;
+        current.drops.addAll(drops);
+        return true;
     }
 
     /** Internal identity only; it grants no commit authority and exposes no proposals. */
@@ -92,6 +102,14 @@ public final class TreeCapture {
         public boolean selected;
         public boolean megaSeen;
         public Object mushroom;
+
+        public org.bukkit.TreeType treeType() {
+            if (mushroom != null) {
+                return mushroom == net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM
+                    ? org.bukkit.TreeType.BROWN_MUSHROOM : org.bukkit.TreeType.RED_MUSHROOM;
+            }
+            return selected && type == null ? io.izzel.arclight.common.mod.ArclightConstants.MOD : type;
+        }
     }
 
     public static void selectGrowth(net.minecraft.core.Holder<net.minecraft.world.level.levelgen.feature.Feature> holder, boolean mega) {
@@ -203,6 +221,7 @@ public final class TreeCapture {
         if (!capture.value().consumesAction()) {
             // Fixed net.minecraft.world.item.ItemStack leaves the old stack restored on PASS/FAIL. Captured proposals
             // are discarded and no deferred successful-use statistic is awarded.
+            capture.drops().forEach(level::addFreshEntity);
             return com.mojang.datafixers.util.Pair.of(capture.value(), false);
         }
         if (capture.states().isEmpty()) {
@@ -215,16 +234,11 @@ public final class TreeCapture {
                 ((io.izzel.arclight.common.bridge.core.world.item.ItemStackBridge) (Object) stack).arclight$restorePatch(newData);
                 stack.setCount(newCount);
             }
+            capture.drops().forEach(level::addFreshEntity);
             frame.getSecond().forEach(Runnable::run);
             return com.mojang.datafixers.util.Pair.of(capture.value(), false);
         }
-        org.bukkit.TreeType treeType = selectedGrowth.type;
-        if (selectedGrowth.mushroom != null) {
-            treeType = selectedGrowth.mushroom == net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM
-                ? org.bukkit.TreeType.BROWN_MUSHROOM : org.bukkit.TreeType.RED_MUSHROOM;
-        } else if (selectedGrowth.selected && treeType == null) {
-            treeType = io.izzel.arclight.common.mod.ArclightConstants.MOD;
-        }
+        org.bukkit.TreeType treeType = selectedGrowth.treeType();
         List<org.bukkit.block.BlockState> blocks = new java.util.ArrayList<>(capture.states());
         org.bukkit.event.world.StructureGrowEvent structure = null;
         org.bukkit.entity.Player player = context.getPlayer() == null ? null : (org.bukkit.entity.Player)
@@ -243,6 +257,7 @@ public final class TreeCapture {
                 stack.setCount(newCount);
             }
             for (org.bukkit.block.BlockState block : blocks) TreeCapture.apply(block);
+            capture.drops().forEach(level::addFreshEntity);
             frame.getSecond().forEach(Runnable::run);
         }
         return com.mojang.datafixers.util.Pair.of(capture.value(), fertilize.isCancelled());

@@ -21,16 +21,16 @@ public class GrowingPlantHeadBlockMixin {
         target = "Lnet/minecraft/world/level/block/GrowingPlantHeadBlock;growPerTickProbability:D"),
         require = 1, expect = 1, allow = 1)
     private double arclight$growthProbability(double original, BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        var config = ((WorldBridge) level).bridge$spigotConfig();
+        var config = ((WorldBridge) level).bridge$paperConfig().growthModifiers;
         int modifier;
         if ((Object) this == Blocks.KELP) {
-            modifier = config.kelpModifier;
+            modifier = config.kelp;
         } else if ((Object) this == Blocks.TWISTING_VINES) {
-            modifier = config.twistingVinesModifier;
+            modifier = config.twistingVines;
         } else if ((Object) this == Blocks.WEEPING_VINES) {
-            modifier = config.weepingVinesModifier;
+            modifier = config.weepingVines;
         } else {
-            modifier = config.caveVinesModifier;
+            modifier = config.caveVines;
         }
         // Scale the incoming value before NeoForge's pre hook, without replacing either RNG.
         return (modifier / 100.0D) * original;

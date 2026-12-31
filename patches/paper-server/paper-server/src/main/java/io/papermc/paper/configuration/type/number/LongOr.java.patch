@@ -1,0 +1,19 @@
+--- a/paper-server/src/main/java/io/papermc/paper/configuration/type/number/LongOr.java
++++ b/paper-server/src/main/java/io/papermc/paper/configuration/type/number/LongOr.java
+@@ -1,7 +1,6 @@
+ package io.papermc.paper.configuration.type.number;
+ 
+ import com.google.common.base.Preconditions;
+-import com.mojang.logging.LogUtils;
+ import java.lang.reflect.AnnotatedType;
+ import java.util.OptionalLong;
+ import java.util.function.Function;
+@@ -11,7 +10,7 @@
+ 
+ public interface LongOr {
+ 
+-    Logger LOGGER = LogUtils.getClassLogger();
++    Logger LOGGER = org.slf4j.LoggerFactory.getLogger(LongOr.class.getSimpleName());
+ 
+     default long or(final long fallback) {
+         return this.value().orElse(fallback);

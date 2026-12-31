@@ -38,14 +38,14 @@ dependencies {
 def metadataDir = layout.buildDirectory.dir('generated-api-resources')
 def generateApiVersioning = tasks.register('generateApiVersioning') {
     inputs.property('version', project.version.toString())
-    inputs.property('currentApiVersion', libs.versions.minecraft.get())
+    inputs.property('currentApiVersion', libs.versions.paper.current.api.get())
     outputs.dir(metadataDir)
     doLast {
         def output = metadataDir.get().file('apiVersioning.json').asFile
         output.parentFile.mkdirs()
         output.text = groovy.json.JsonOutput.toJson([
             version: project.version.toString(),
-            currentApiVersion: libs.versions.minecraft.get()
+            currentApiVersion: libs.versions.paper.current.api.get()
         ])
     }
 }

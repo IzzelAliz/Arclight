@@ -22,7 +22,7 @@ public abstract class ItemEntityMixin_NeoForge extends EntityMixin_NeoForge {
     @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "arclight$inactiveItemExpired", remap = false)
     private boolean arclight$inactiveExpiry(com.llamalad7.mixinextras.injector.wrapoperation.Operation<Boolean> original) {
         if (this.age < this.lifespan) return false;
-        this.lifespan = net.minecraft.util.Mth.clamp(this.lifespan + net.neoforged.neoforge.event.EventHooks.onItemExpire((ItemEntity) (Object) this), 0, 32766);
+        this.lifespan = Math.clamp(this.lifespan + net.neoforged.neoforge.event.EventHooks.onItemExpire((ItemEntity) (Object) this), 0, 32766);
         return this.age >= this.lifespan;
     }
 
@@ -30,14 +30,14 @@ public abstract class ItemEntityMixin_NeoForge extends EntityMixin_NeoForge {
     @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V", at = @At("RETURN"))
     private void arclight$initLifespan(EntityType<? extends ItemEntity> entityType, Level world, CallbackInfo ci) {
         if (DistValidate.isValid(this.level())) {
-            this.lifespan = ((WorldBridge) this.level()).bridge$spigotConfig().itemDespawnRate;
+            this.lifespan = ((WorldBridge) this.level()).bridge$paperConfig().entities.spawning.itemDespawnRate;
         }
     }
 
     @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V", at = @At("RETURN"))
     private void arclight$initLifespan(Level world, double x, double y, double z, ItemStack stack, CallbackInfo ci) {
         if (DistValidate.isValid(this.level()) && this.lifespan == 6000) {
-            this.lifespan = ((WorldBridge) this.level()).bridge$spigotConfig().itemDespawnRate;
+            this.lifespan = ((WorldBridge) this.level()).bridge$paperConfig().entities.spawning.itemDespawnRate;
         }
     }
 }

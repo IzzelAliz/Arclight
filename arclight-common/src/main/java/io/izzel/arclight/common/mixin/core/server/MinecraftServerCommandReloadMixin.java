@@ -85,7 +85,7 @@ public abstract class MinecraftServerCommandReloadMixin {
 
     @Unique
     private static void arclight$bindPaperCommands(ReloadableServerResources resources) {
-        PaperCommands.INSTANCE.setDispatcher(resources.getCommands(),
+        PaperCommands.INSTANCE.setDispatcher(resources.getCommands().upstreamDispatcher,
             ((ReloadableServerResourcesBridge) resources).bridge$getCommandBuildContext());
         try {
             io.papermc.paper.command.PaperCommands.registerCommands();

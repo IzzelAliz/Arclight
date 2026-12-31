@@ -1,0 +1,17 @@
+--- a/paper-server/src/main/java/io/papermc/paper/console/ConsoleCommandView.java
++++ b/paper-server/src/main/java/io/papermc/paper/console/ConsoleCommandView.java
+@@ -148,7 +148,13 @@
+ 
+         final SuggestionContext serverContext = CommandSourceStackSuggestionContext.from(null, source);
+         // The console sees namespaced commands regardless of commands.send-namespaced, which is for clients.
+-        final RootCommandNode<SuggestionContext> root = this.server.getCommands().suggestionBox().buildUsableCommandRoot(serverContext, true);
++        @SuppressWarnings("unchecked")
++        final var boxBridge = (io.izzel.arclight.common.bridge.core.commands.CommandBoxBridge<SuggestionContext>) this.server.getCommands().suggestionBox();
++        final RootCommandNode<SuggestionContext> sourceRoot = boxBridge.bridge$downstreamRoot().downstreamNode();
++        final RootCommandNode<SuggestionContext> root = new RootCommandNode<>();
++        final java.util.Map<CommandNode<SuggestionContext>, CommandNode<SuggestionContext>> converted = new java.util.HashMap<>();
++        converted.put(sourceRoot, root);
++        SuggestionBox.fillUsableCommands(sourceRoot, root, serverContext, converted);
+         final SuggestionBox box = SuggestionBox.fromPacket(new ClientboundCommandsPacket(root, NODE_INSPECTOR));
+ 
+         final ConsoleClientSuggestionContext clientContext = new ConsoleClientSuggestionContext(

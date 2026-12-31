@@ -16,9 +16,9 @@ import java.util.Set;
 @Mixin(Bootstrap.class)
 public class BootstrapMixin {
 
-    @Inject(method = "bootStrap", at = @At(value = "INVOKE", target = "Ljava/time/Instant;now()Ljava/time/Instant;", ordinal = 0, shift = At.Shift.AFTER, remap = false))
+    @Inject(method = "bootStrap()V", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+        target = "Lnet/minecraft/SystemReport;setVersionDetails(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"), require = 1, allow = 1)
     private static void arclight$enterBootstrappers(CallbackInfo ci) {
-        // The first timestamp is inside the native first-bootstrap branch, before registry initialization.
         LaunchEntryPointHandler.enterBootstrappers();
     }
 

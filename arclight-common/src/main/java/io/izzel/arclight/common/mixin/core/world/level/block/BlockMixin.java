@@ -1,6 +1,7 @@
 package io.izzel.arclight.common.mixin.core.world.level.block;
 
 import io.izzel.arclight.common.bridge.core.world.entity.player.PlayerBridge;
+import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.bridge.core.world.level.block.BlockBridge;
 import io.izzel.arclight.common.mixin.core.world.level.block.state.BlockBehaviourMixin;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
@@ -44,14 +45,14 @@ public abstract class BlockMixin extends BlockBehaviourMixin implements BlockBri
     private static boolean arclight$captureDrops(Level level, Entity entity) {
         List<ItemEntity> blockDrops = ArclightCaptures.getBlockDrops();
         if (blockDrops == null) {
-            return level.addFreshEntity(entity);
+            return ((WorldBridge) level).bridge$capturePlacementDrop((ItemEntity) entity) || level.addFreshEntity(entity);
         } else {
             return blockDrops.add((ItemEntity) entity);
         }
     }
 
     public int getExpDrop(BlockState blockState, ServerLevel world, BlockPos blockPos, ItemStack itemStack, boolean flag) {
-        return this.bridge$getExpDrop(blockState, world, blockPos, itemStack);
+        return flag ? this.bridge$getExpDrop(blockState, world, blockPos, itemStack) : 0;
     }
 
     protected int tryDropExperience(ServerLevel worldserver, BlockPos blockposition, ItemStack itemstack, IntProvider intprovider) {

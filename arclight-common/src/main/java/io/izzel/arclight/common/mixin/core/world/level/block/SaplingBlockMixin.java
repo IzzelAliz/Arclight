@@ -24,7 +24,7 @@ public abstract class SaplingBlockMixin {
                                          BlockState state, ServerLevel level, BlockPos pos, RandomSource tickRandom) {
         // Change only this call's receiver; advanceTree must retain the original tick RNG.
         return original.call(new SaplingGrowthRandom(random,
-            () -> ((WorldBridge) level).bridge$spigotConfig().saplingModifier), bound);
+            () -> ((WorldBridge) level).bridge$paperConfig().growthModifiers.sapling), bound);
     }
     @WrapOperation(method = "randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/SaplingBlock;advanceTree(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)V"),
@@ -46,7 +46,11 @@ public abstract class SaplingBlockMixin {
         } finally {
             io.izzel.arclight.common.mod.util.TreeCapture.growth = previousGrowth;
         }
-        if (!capture.ownedRoot() || capture.states().isEmpty()) return;
+        if (!capture.ownedRoot()) return;
+        if (capture.states().isEmpty()) {
+            capture.drops().forEach(level::addFreshEntity);
+            return;
+        }
         java.util.List<org.bukkit.block.BlockState> blocks = new java.util.ArrayList<>(capture.states());
         org.bukkit.event.world.StructureGrowEvent event = null;
         if (growth.selected) {
@@ -61,6 +65,7 @@ public abstract class SaplingBlockMixin {
             for (org.bukkit.block.BlockState block : blocks) {
                 io.izzel.arclight.common.mod.util.TreeCapture.apply(block);
             }
+            capture.drops().forEach(level::addFreshEntity);
         }
     }
 }

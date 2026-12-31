@@ -1,5 +1,8 @@
 package io.izzel.arclight.common.mixin.core.server.network;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.izzel.arclight.common.bridge.core.network.ConnectionBridge;
 import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import io.izzel.arclight.common.bridge.core.server.network.ServerCommonPacketListenerImplBridge;
@@ -15,6 +18,8 @@ import io.izzel.arclight.mixin.DecorationOps;
 import io.netty.channel.ChannelFutureListener;
 import io.papermc.paper.adventure.PaperAdventure;
 import io.papermc.paper.adventure.providers.ClickCallbackProviderImpl;
+import io.papermc.paper.configuration.GlobalConfiguration;
+import io.papermc.paper.connection.DisconnectionReason;
 import io.papermc.paper.connection.PlayerCommonConnection;
 import io.papermc.paper.event.player.PaperPlayerCustomClickEvent;
 import net.kyori.adventure.audience.Audience;
@@ -43,7 +48,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
-import org.bukkit.craftbukkit.util.CraftChatMessage;
 import org.bukkit.craftbukkit.util.Waitable;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerResourcePackStatusEvent;
@@ -59,6 +63,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 
 @Mixin(ServerCommonPacketListenerImpl.class)
@@ -79,7 +84,13 @@ public abstract class ServerCommonPacketListenerImplMixin implements ServerCommo
     protected ServerPlayer player;
     public CraftServer cserver;
 
-    public boolean processedDisconnect;
+    public volatile boolean processedDisconnect;
+
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "onPacketError", index = 1, require = 1, allow = 1,
+        at = @At(value = "INVOKE", remap = false, target = "Lorg/slf4j/Logger;error(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"))
+    private Object arclight$logPacketType(Object packet) {
+        return ((Packet<?>) packet).type();
+    }
     @Unique private PlayerKickEvent.Cause arclight$kickCause = PlayerKickEvent.Cause.UNKNOWN;
 
     @Override
@@ -156,6 +167,24 @@ public abstract class ServerCommonPacketListenerImplMixin implements ServerCommo
         this.disconnect(Component.literal(s));
     }
 
+    @ModifyExpressionValue(method = "disconnectForShutdown()V", at = @At(value = "FIELD",
+        target = "Lnet/minecraft/server/network/ServerCommonPacketListenerImpl;SHUTDOWN_DISCONNECTION_DETAILS:Lnet/minecraft/network/DisconnectionDetails;"),
+        require = 2, allow = 2)
+    private DisconnectionDetails arclight$shutdownDetails(DisconnectionDetails original,
+            @Share("arclight$shutdownDetails") LocalRef<DisconnectionDetails> shared) {
+        if (!((Object) this instanceof ServerGamePacketListenerImplBridge)) {
+            return original;
+        }
+        if (shared.get() == null) {
+            boolean restarting = ((MinecraftServerBridge) this.server).bridge$isRestarting();
+            var message = restarting ? GlobalConfiguration.get().messages.kick.restart : this.cserver.shutdownMessage();
+            var reason = PaperAdventure.asVanilla(Objects.requireNonNullElseGet(message, net.kyori.adventure.text.Component::empty));
+            var cause = restarting ? PlayerKickEvent.Cause.RESTART_COMMAND : PlayerKickEvent.Cause.UNKNOWN;
+            shared.set(DisconnectionReason.game(cause).toDetails(reason));
+        }
+        return shared.get();
+    }
+
     @Override
     public void bridge$disconnect(String s) {
         disconnect(s);
@@ -218,11 +247,12 @@ public abstract class ServerCommonPacketListenerImplMixin implements ServerCommo
             return;
         }
         // Consume before callbacks so an ordinary reentrant disconnect remains UNKNOWN.
-        PlayerKickEvent.Cause cause = this.arclight$kickCause;
+        var reason = ((io.izzel.arclight.common.bridge.core.network.DisconnectionDetailsBridge) (Object) disconnectionDetails).bridge$getDisconnectionReason();
+        PlayerKickEvent.Cause cause = reason == null ? this.arclight$kickCause : reason.game().orElse(PlayerKickEvent.Cause.UNKNOWN);
         this.arclight$kickCause = PlayerKickEvent.Cause.UNKNOWN;
         String leaveMessage = ChatFormatting.YELLOW + this.player.getScoreboardName() + " left the game.";
         var serializer = LegacyComponentSerializer.legacySection();
-        PlayerKickEvent event = new PlayerKickEvent(getCraftPlayer(), serializer.deserialize(CraftChatMessage.fromComponent(disconnectionDetails.reason())), serializer.deserialize(leaveMessage), cause);
+        PlayerKickEvent event = new PlayerKickEvent(getCraftPlayer(), PaperAdventure.asAdventure(disconnectionDetails.reason()), serializer.deserialize(leaveMessage), cause);
         if (this.cserver.getServer().isRunning()) {
             this.cserver.getPluginManager().callEvent(event);
         }
@@ -231,7 +261,7 @@ public abstract class ServerCommonPacketListenerImplMixin implements ServerCommo
             return;
         }
         ArclightCaptures.captureQuitMessage(event.getLeaveMessage());
-        Component textComponent = CraftChatMessage.fromString(event.getReason(), true)[0];
+        Component textComponent = PaperAdventure.asVanilla(event.reason());
         Packet<?> newPacket = new ClientboundDisconnectPacket(textComponent);
         DecorationOps.callsite().invoke(instance, newPacket, listener);
         this.onDisconnect(disconnectionDetails);

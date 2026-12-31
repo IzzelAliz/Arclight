@@ -64,6 +64,8 @@ dependencies {
     mixinProcessorSupport libs.asm.tree
 
     implementation libs.jline
+    implementation libs.pearl.console
+    implementation libs.pearl.log4j
     implementation libs.terminalconsoleappender
     implementation libs.commons.lang3
     implementation libs.specialsource
@@ -71,7 +73,7 @@ dependencies {
     implementation libs.mysql.connectorj
     implementation libs.snakeyaml
 
-    implementation project(':i18n-config')
+    implementation(project(':i18n-config')) { transitive = false }
 }
 
 compileJava {

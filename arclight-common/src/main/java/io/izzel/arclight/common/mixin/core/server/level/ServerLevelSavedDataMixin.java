@@ -107,7 +107,7 @@ public abstract class ServerLevelSavedDataMixin implements ServerLevelSavedDataB
     private void arclight$importClockBeforeWorldInitialization(MinecraftServer server, java.util.concurrent.Executor executor,
             LevelStorageSource.LevelStorageAccess access, net.minecraft.world.level.storage.ServerLevelData levelData,
             net.minecraft.resources.ResourceKey<Level> dimension, net.minecraft.world.level.dimension.LevelStem stem,
-            boolean debug, long seed, java.util.List<net.minecraft.world.level.CustomSpawner> spawners,
+            java.util.List<net.minecraft.world.level.CustomSpawner> spawners,
             boolean ticking) {
         if (!io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
             this.arclight$prepareClockImport(access);
@@ -119,7 +119,7 @@ public abstract class ServerLevelSavedDataMixin implements ServerLevelSavedDataB
     private void arclight$loadWorldSavedData(MinecraftServer server, java.util.concurrent.Executor executor,
             LevelStorageSource.LevelStorageAccess access, net.minecraft.world.level.storage.ServerLevelData levelData,
             net.minecraft.resources.ResourceKey<Level> dimension, net.minecraft.world.level.dimension.LevelStem stem,
-            boolean debug, long seed, java.util.List<net.minecraft.world.level.CustomSpawner> spawners,
+            java.util.List<net.minecraft.world.level.CustomSpawner> spawners,
             boolean ticking, CallbackInfo ci) {
         this.bridge$getGameRules();
         this.bridge$getRandomSequences();

@@ -1,19 +1,45 @@
 package io.izzel.arclight.forge.mixin.forge;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import io.izzel.arclight.common.bridge.core.commands.CommandContextBridge;
+import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.mod.plugin.messaging.PacketRecorder;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
+import io.izzel.arclight.forge.mod.event.BlockBreakEventDispatcher;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.common.util.Result;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.network.CustomPayloadEvent;
+import net.minecraftforge.eventbus.api.bus.CancellableEventBus;
+import net.minecraftforge.eventbus.internal.Event;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Mixin(ForgeHooks.class)
 public class ForgeHooksMixin {
+
+    @ModifyExpressionValue(method = "canUseEntitySelectors(Lnet/minecraft/server/permissions/PermissionSetSupplier;)Z",
+        remap = false, require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/permissions/PermissionSetSupplier;permissions()Lnet/minecraft/server/permissions/PermissionSet;"))
+    private static PermissionSet arclight$selectorPermissions(PermissionSet permissions, PermissionSetSupplier context) {
+        return CommandContextBridge.selectorPermissions(permissions, context);
+    }
 
     @io.izzel.arclight.mixin.Decorate(
         method = "onPlayerTossEvent(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/item/ItemEntity;)Lnet/minecraft/world/entity/item/ItemEntity;",
@@ -27,6 +53,38 @@ public class ForgeHooksMixin {
             return (boolean) io.izzel.arclight.mixin.DecorationOps.cancel().invoke((net.minecraft.world.entity.item.ItemEntity) null);
         }
         return (boolean) io.izzel.arclight.mixin.DecorationOps.callsite().invoke(level, entity);
+    }
+
+    @WrapOperation(method = "onPlaceItemIntoWorld(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;", remap = false,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/Item;useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"),
+        require = 1, allow = 1)
+    private static InteractionResult arclight$capturePlacementDrops(Item item, UseOnContext context, Operation<InteractionResult> original,
+            @Share("placementDrops") LocalRef<List<ItemEntity>> drops) {
+        WorldBridge world = (WorldBridge) context.getLevel();
+        drops.set(new ArrayList<>());
+        var previousDrops = world.bridge$swapPlacementDrops(drops.get());
+        try {
+            return original.call(item, context);
+        } finally {
+            world.bridge$swapPlacementDrops(previousDrops);
+        }
+    }
+
+    @ModifyExpressionValue(method = "onPlaceItemIntoWorld(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;", remap = false,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/InteractionResult;consumesAction()Z"),
+        require = 1, allow = 1)
+    private static boolean arclight$releaseUnconsumedDrops(boolean consumed, UseOnContext context,
+            @Share("placementDrops") LocalRef<List<ItemEntity>> drops) {
+        if (!consumed) ((WorldBridge) context.getLevel()).bridge$commitPlacementDrops(drops.get());
+        return consumed;
+    }
+
+    @Inject(method = "onPlaceItemIntoWorld(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;", remap = false,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setItemInHand(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;)V", ordinal = 1, shift = At.Shift.AFTER),
+        require = 1, allow = 1)
+    private static void arclight$commitPlacementDrops(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir,
+            @Share("placementDrops") LocalRef<List<ItemEntity>> drops) {
+        ((WorldBridge) context.getLevel()).bridge$commitPlacementDrops(drops.get());
     }
 
     @Inject(method = "onPlaceItemIntoWorld", remap = false, at = @At("HEAD"))
@@ -46,17 +104,15 @@ public class ForgeHooksMixin {
         }
     }
 
-    @io.izzel.arclight.mixin.Decorate(method = "onBlockBreakEvent", remap = false,
+    @WrapOperation(method = "onBlockBreakEvent", remap = false,
         at = @At(value = "INVOKE", target = "Lnet/minecraftforge/eventbus/api/bus/CancellableEventBus;fire(Lnet/minecraftforge/eventbus/internal/Event;)Lnet/minecraftforge/eventbus/internal/Event;"))
-    private static net.minecraftforge.eventbus.internal.Event arclight$blockBreak(
-            net.minecraftforge.eventbus.api.bus.CancellableEventBus<?> bus,
-            net.minecraftforge.eventbus.internal.Event event) throws Throwable {
-        net.minecraftforge.eventbus.internal.Event fired = (net.minecraftforge.eventbus.internal.Event)
-            io.izzel.arclight.mixin.DecorationOps.callsite().invoke(bus, event);
-        var result = (net.minecraftforge.event.level.BlockEvent.BreakEvent) fired;
-        boolean cancelled = io.izzel.arclight.forge.mod.event.BlockBreakEventDispatcher.onBreakBlock(result, result.getResult().isDenied());
-        result.setResult(cancelled ? net.minecraftforge.common.util.Result.DENY : net.minecraftforge.common.util.Result.ALLOW);
-        return result;
+    private static Event arclight$blockBreak(CancellableEventBus<BlockEvent.BreakEvent> bus, Event event, Operation<Event> original) {
+        var breakEvent = (BlockEvent.BreakEvent) event;
+        // fire discards the cancellation returned by Forge listeners.
+        boolean cancelled = bus.post(breakEvent);
+        cancelled = BlockBreakEventDispatcher.onBreakBlock(breakEvent, cancelled || breakEvent.getResult().isDenied());
+        breakEvent.setResult(cancelled ? Result.DENY : Result.ALLOW);
+        return breakEvent;
     }
 
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(

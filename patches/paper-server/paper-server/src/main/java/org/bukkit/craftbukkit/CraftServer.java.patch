@@ -8,7 +8,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
  import com.google.common.base.Joiner;
  import com.google.common.base.Preconditions;
  import com.google.common.collect.ImmutableList;
-@@ -14,7 +13,6 @@
+@@ -17,7 +16,6 @@
  import io.papermc.paper.configuration.PaperServerConfiguration;
  import io.papermc.paper.configuration.ServerConfiguration;
  import io.papermc.paper.util.MCUtil;
@@ -16,13 +16,13 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
  import io.papermc.paper.world.migration.WorldFolderMigration;
  import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
  import java.awt.image.BufferedImage;
-@@ -285,9 +283,41 @@
+@@ -289,8 +287,40 @@
      public static Exception excessiveVelEx;
      private final io.papermc.paper.logging.SysoutCatcher sysoutCatcher = new io.papermc.paper.logging.SysoutCatcher();
      private final io.papermc.paper.potion.PaperPotionBrewer potionBrewer;
 -    public final io.papermc.paper.SparksFly spark;
      private final ServerConfiguration serverConfig = new PaperServerConfiguration();
- 
++
 +    private final io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList entitySchedulers = new io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList();
 +
 +    public io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList getEntitySchedulerTickList() {
@@ -55,11 +55,10 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
 +            ((io.papermc.paper.threadedregions.scheduler.FoliaEntityScheduler) scheduler.entity.getScheduler()).cancelTasks(plugin);
 +        }
 +    }
-+
+ 
      // Paper start - Folia region threading API
      private final io.papermc.paper.threadedregions.scheduler.FallbackRegionScheduler regionizedScheduler = new io.papermc.paper.threadedregions.scheduler.FallbackRegionScheduler();
-     private final io.papermc.paper.threadedregions.scheduler.FoliaAsyncScheduler asyncScheduler = new io.papermc.paper.threadedregions.scheduler.FoliaAsyncScheduler();
-@@ -310,63 +340,49 @@
+@@ -314,63 +344,49 @@
  
      @Override
      public final boolean isOwnedByCurrentRegion(World world, io.papermc.paper.math.Position position) {
@@ -132,27 +131,43 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
      // Paper end - Folia reagion threading API
  
-@@ -449,7 +465,8 @@
-         this.overrideSpawnLimits();
-         console.autosavePeriod = this.configuration.getInt("ticks-per.autosave");
-         this.warningState = WarningState.value(this.configuration.getString("settings.deprecated-verbose"));
--        TicketType.PLUGIN_TYPE_TIMEOUT = this.configuration.getInt("chunk-gc.period-in-ticks");
-+        io.izzel.arclight.common.bridge.core.server.level.TicketTypeBridge pluginTicketType = io.izzel.arclight.common.bridge.core.server.level.TicketTypeBridge.bridge$plugin();
-+        pluginTicketType.bridge$setPluginTimeout(this.configuration.getInt("chunk-gc.period-in-ticks"));
-         this.minimumAPI = ApiVersion.getOrCreateVersion(this.configuration.getString("settings.minimum-api"));
-         this.loadIcon();
-         this.loadCompatibilities();
-@@ -461,7 +478,6 @@
+@@ -427,7 +443,6 @@
          }
          this.potionBrewer = new io.papermc.paper.potion.PaperPotionBrewer(console); // Paper - custom potion mixes
          datapackManager = new io.papermc.paper.datapack.PaperDatapackManager(console.getPackRepository()); // Paper
 -        this.spark = new io.papermc.paper.SparksFly(this); // Paper - spark
      }
  
-     public boolean getCommandBlockOverride(String command) {
-@@ -528,13 +544,25 @@
-         }
+     public void applyPaperConfiguration() {
+@@ -435,13 +450,14 @@
+         this.console.autosavePeriod = config.misc.autoSaveInterval;
+         final Boolean deprecatedVerbose = config.misc.deprecatedVerbose.value();
+         this.warningState = deprecatedVerbose == null ? WarningState.DEFAULT : deprecatedVerbose ? WarningState.ON : WarningState.OFF;
+-        TicketType.PLUGIN_TYPE_TIMEOUT = config.chunkSystem.pluginLoadedChunkTimeout;
++        io.izzel.arclight.common.bridge.core.server.level.TicketTypeBridge pluginTicketType = io.izzel.arclight.common.bridge.core.server.level.TicketTypeBridge.bridge$plugin();
++        pluginTicketType.bridge$setPluginTimeout(config.chunkSystem.pluginLoadedChunkTimeout);
+         this.minimumAPI = ApiVersion.getOrCreateVersion(config.misc.minimumApi);
+         for (final ServerLevel world : this.console.getAllLevels()) {
+             for (final SpawnCategory spawnCategory : SpawnCategory.values()) {
+                 if (CraftSpawnCategory.isValidForLimits(spawnCategory)) {
+                     final MobCategory category = CraftSpawnCategory.toNMS(spawnCategory);
+-                    world.ticksPerSpawnCategory.put(spawnCategory, world.paperConfig().entities.spawning.ticksPerSpawn.getInt(category));
++                    world.bridge$ticksPerSpawnCategory().put(spawnCategory, world.paperConfig().entities.spawning.ticksPerSpawn.getInt(category));
+                     world.getWorld().setSpawnLimit(spawnCategory, world.paperConfig().entities.spawning.spawnLimits.getInt(category));
+                 }
+             }
+@@ -449,7 +465,7 @@
      }
+ 
+     public void reloadPaperConfiguration() {
+-        this.console.paperConfigurations.reloadConfigs(this.console);
++        io.izzel.arclight.common.mod.server.ArclightServer.getPaperConfigurations().reloadConfigs(this.console);
+         this.applyPaperConfiguration();
+         this.syncCommands();
+     }
+@@ -476,13 +492,25 @@
+ 
+ 
  
 +    private io.papermc.paper.plugin.storage.ProviderStorage<org.bukkit.plugin.java.JavaPlugin> loadedPluginProviders;
 +
@@ -178,7 +193,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      private List<File> extraPluginJars() {
-@@ -560,16 +588,17 @@
+@@ -508,16 +536,17 @@
      }
  
      public void enablePlugins(PluginLoadOrder type) {
@@ -186,7 +201,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
          if (type == PluginLoadOrder.STARTUP) {
              this.helpMap.clear();
              this.helpMap.initializeGeneralTopics();
--            if (io.papermc.paper.configuration.GlobalConfiguration.get().misc.loadPermissionsYmlBeforePlugins) loadCustomPermissions(); // Paper
+-            if (GlobalConfiguration.get().misc.loadPermissionsYmlBeforePlugins) loadCustomPermissions(); // Paper
 +            if (loadPermissionsBeforePlugins) this.loadCustomPermissions();
          }
  
@@ -198,11 +213,11 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
                  this.enablePlugin(plugin);
              }
          }
-@@ -580,7 +609,13 @@
+@@ -528,7 +557,13 @@
              // Spigot end
              DefaultPermissions.registerCorePermissions();
              CraftDefaultPermissions.registerCorePermissions();
--            if (!io.papermc.paper.configuration.GlobalConfiguration.get().misc.loadPermissionsYmlBeforePlugins) this.loadCustomPermissions(); // Paper
+-            if (!GlobalConfiguration.get().misc.loadPermissionsYmlBeforePlugins) this.loadCustomPermissions(); // Paper
 +            if (!loadPermissionsBeforePlugins) this.loadCustomPermissions();
 +            io.izzel.arclight.common.mod.util.PaperCommandLifecycle.plugins(
 +                this.reloadCount == 0
@@ -213,7 +228,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
              this.syncCommands();
          }
      }
-@@ -600,14 +635,14 @@
+@@ -548,14 +583,14 @@
  
      private void enablePlugin(Plugin plugin) {
          try {
@@ -230,7 +245,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
                  // Paper end
                  }
              }
-@@ -615,7 +650,7 @@
+@@ -563,7 +598,7 @@
  
              this.pluginManager.enablePlugin(plugin);
          } catch (Throwable ex) {
@@ -239,40 +254,32 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
          }
      }
  
-@@ -908,7 +943,11 @@
-         com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher = commands.getDispatcher();
-         com.mojang.brigadier.ParseResults<CommandSourceStack> results = dispatcher.parse(command, sourceStack);
+@@ -856,16 +891,20 @@
+         final ParseBox dispatcher = commands.parseBox();
+         final ParseBox.Result result = dispatcher.parse(command, ParseContext.of(sourceStack));
  
--        CommandSender sender = sourceStack.getBukkitSender();
+-        final CommandSender sender = sourceStack.getBukkitSender();
 +        io.izzel.arclight.common.bridge.core.commands.CommandSourceStackBridge source = sourceStack;
-+        CommandSender sender = source.getBukkitSender();
++        final CommandSender sender = source.getBukkitSender();
 +        if (command.isEmpty()) {
 +            return false;
 +        }
-         String[] args = org.apache.commons.lang3.StringUtils.split(command, ' '); // Paper - fix adjacent spaces (from console/plugins) causing empty array elements
-         Command target = this.commandMap.getCommand(args[0].toLowerCase(java.util.Locale.ENGLISH));
+         final String[] args = org.apache.commons.lang3.StringUtils.split(command, ' '); // Paper - fix adjacent spaces (from console/plugins) causing empty array elements
+         final Command target = this.commandMap.getCommand(args[0].toLowerCase(java.util.Locale.ENGLISH));
  
-@@ -917,7 +956,17 @@
+         try {
+-            if (result.parseResults.getContext().getNodes().isEmpty()) {
++            if (result.isEmpty()) {
                  return false;
              }
-             Commands.validateParseResults(results);
--            commands.performCommand(results, command, true);
-+            var chain = com.mojang.brigadier.context.ContextChain.tryFlatten(results.getContext().build(command))
-+                .orElseThrow(() -> com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS
-+                    .dispatcherUnknownCommand().createWithContext(results.getReader()));
-+            net.minecraft.util.profiling.Profiler.get().push(() -> "/" + command);
-+            try {
-+                Commands.executeCommandInContext(sourceStack, context ->
-+                    net.minecraft.commands.execution.ExecutionContext.queueInitialCommandExecution(
-+                        context, command, chain, sourceStack, net.minecraft.commands.CommandResultCallback.EMPTY));
-+            } finally {
-+                net.minecraft.util.profiling.Profiler.get().pop();
-+            }
+             Commands.validateParseResults(result.parseResults);
+-            Commands.performCommand(sourceStack, result, command, true);
++            Commands.performCommand(sourceStack, new io.izzel.arclight.common.bridge.core.commands.CommandsBridge.BukkitResult(result), command);
              return true;
          } catch (CommandException ex) {
              new com.destroystokyo.paper.event.server.ServerExceptionEvent(new com.destroystokyo.paper.exception.ServerCommandException(ex, target, sender, args)).callEvent(); // Paper
-@@ -941,13 +990,14 @@
-         this.configuration = YamlConfiguration.loadConfiguration(this.getConfigFile());
+@@ -888,8 +927,8 @@
+         this.reloadCount++;
          this.commandsConfiguration = YamlConfiguration.loadConfiguration(this.getCommandsConfigFile());
  
 -        this.console.settings = new DedicatedServerSettings(this.console.options);
@@ -281,43 +288,25 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
 +        DedicatedServerProperties config = dedicated.bridge$reloadProperties();
  
          this.console.setMotd(config.motd.get());
-         this.overrideSpawnLimits();
-         this.warningState = WarningState.value(this.configuration.getString("settings.deprecated-verbose"));
--        TicketType.PLUGIN_TYPE_TIMEOUT = this.configuration.getInt("chunk-gc.period-in-ticks");
-+        io.izzel.arclight.common.bridge.core.server.level.TicketTypeBridge pluginTicketType = io.izzel.arclight.common.bridge.core.server.level.TicketTypeBridge.bridge$plugin();
-+        pluginTicketType.bridge$setPluginTimeout(this.configuration.getInt("chunk-gc.period-in-ticks"));
-         this.minimumAPI = ApiVersion.getOrCreateVersion(this.configuration.getString("settings.minimum-api"));
          this.printSaveWarning = false;
-         this.console.autosavePeriod = this.configuration.getInt("ticks-per.autosave");
-@@ -967,8 +1017,9 @@
+@@ -907,7 +946,7 @@
+             this.logger.log(Level.WARNING, "Failed to load banned-players.json, " + ex.getMessage());
          }
  
-         org.spigotmc.SpigotConfig.init((File) this.console.options.valueOf("spigot-settings")); // Spigot
 -        this.console.paperConfigurations.reloadConfigs(this.console);
 +        io.izzel.arclight.common.mod.server.ArclightServer.getPaperConfigurations().reloadConfigs(this.console);
+         this.applyPaperConfiguration();
          for (ServerLevel world : this.console.getAllLevels()) {
-+            io.izzel.arclight.common.bridge.core.world.level.WorldBridge worldBridge = world;
              // world.serverLevelData.setDifficulty(config.difficulty); // Paper - per level difficulty
-             world.setSpawnSettings(world.isSpawningMonsters()); // Paper - per level difficulty (from MinecraftServer#setDifficulty(ServerLevel, Difficulty, boolean))
- 
-@@ -982,7 +1033,7 @@
-                     }
-                 }
-             }
--            world.spigotConfig.init(); // Spigot
-+            worldBridge.bridge$spigotConfig().init(); // Spigot
-         }
- 
-         Plugin[] pluginClone = pluginManager.getPlugins().clone(); // Paper
-@@ -999,7 +1050,6 @@
+@@ -927,7 +966,6 @@
+         // Paper end
          this.reloadData();
-         org.spigotmc.SpigotConfig.registerCommands(); // Spigot
          io.papermc.paper.command.PaperCommands.registerCommands(this.console); // Paper
 -        this.spark.registerCommandBeforePlugins(this); // Paper - spark
          this.overrideAllCommandBlockCommands = this.commandsConfiguration.getStringList("command-block-overrides").contains("*");
          this.ignoreVanillaPermissions = this.commandsConfiguration.getBoolean("ignore-vanilla-permissions");
  
-@@ -1022,19 +1072,12 @@
+@@ -950,19 +988,12 @@
                  plugin.getDescription().getFullName(),
                  "This plugin is not properly shutting down its async tasks when it is being reloaded.  This may cause conflicts with the newly loaded version of the plugin"
              ));
@@ -338,7 +327,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
          new ServerLoadEvent(ServerLoadEvent.LoadType.RELOAD).callEvent();
          org.spigotmc.WatchdogThread.hasStarted = true; // Paper - Disable watchdog early timeout on reload
      }
-@@ -1060,14 +1103,31 @@
+@@ -988,14 +1019,31 @@
                  plugin.getPluginMeta().getDisplayName(),
                  "This plugin is not properly shutting down its async tasks when it is being shut down. This task may throw errors during the final shutdown logs and might not complete before process dies."
              ));
@@ -372,7 +361,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      // Paper start - API for updating recipes on clients
-@@ -1078,7 +1138,13 @@
+@@ -1006,7 +1054,13 @@
  
      @Override
      public void updateRecipes() {
@@ -387,7 +376,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
      // Paper end - API for updating recipes on clients
  
-@@ -1147,154 +1213,7 @@
+@@ -1075,151 +1129,7 @@
  
      @Override
      public World createWorld(WorldCreator creator) {
@@ -488,7 +477,6 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
 -            net.minecraft.server.Main.forceUpgrade(this.console.storageSource, DataFixers.getDataFixer(), this.console.options.has("eraseCache"), () -> true, contextRegistryAccess, this.console.options.has("recreateRegionFiles"));
 -        }
 -
--        long biomeZoomSeed = BiomeManager.obfuscateSeed(genSettingsFinal.options().seed());
 -        LevelStem customStem = genSettingsFinal.dimensions().get(actualDimension).orElse(null);
 -        if (customStem == null) {
 -            customStem = levelStemRegistry.getValue(actualDimension);
@@ -508,15 +496,13 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
 -            new PhantomSpawner(), new PatrolSpawner(), new CatSpawner(), new VillageSiege(), new WanderingTraderSpawner(savedDataStorage)
 -        );
 -
--        ServerLevel serverLevel = new ServerLevel(
+-        final ServerLevel serverLevel = new ServerLevel(
 -            this.console,
 -            Util.backgroundExecutor(),
 -            this.console.storageSource,
 -            genSettingsFinal,
 -            dimensionKey,
 -            customStem,
--            primaryLevelData.isDebugWorld(),
--            biomeZoomSeed,
 -            creator.environment() == Environment.NORMAL ? list : ImmutableList.of(),
 -            true,
 -            actualDimension,
@@ -543,7 +529,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      @Override
-@@ -1333,8 +1252,17 @@
+@@ -1258,8 +1168,17 @@
                  handle.save(null, true, false); // Paper - Fix saving in unloadWorld
              }
  
@@ -563,7 +549,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
          } catch (Exception ex) {
              this.getLogger().log(Level.SEVERE, null, ex);
          }
-@@ -1353,8 +1281,7 @@
+@@ -1278,8 +1197,7 @@
      public void setRespawnWorld(final World world) {
          Preconditions.checkArgument(world != null, "world cannot be null");
  
@@ -573,7 +559,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      public DedicatedServer getServer() {
-@@ -1444,13 +1371,13 @@
+@@ -1369,13 +1287,13 @@
          for (Recipe recipe : recipes) {
              final CraftRecipe craftRecipe = CraftRecipe.fromBukkitRecipe(recipe);
              if (craftRecipe != null) {
@@ -589,7 +575,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
          }
          return anyAdded;
      }
-@@ -1484,7 +1411,6 @@
+@@ -1409,7 +1327,6 @@
      private CraftingContainer createCraftingContainer() {
          // Create a players Crafting Inventory
          AbstractContainerMenu container = new AbstractContainerMenu(null, -1) {
@@ -597,7 +583,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
              public InventoryView getBukkitView() {
                  return null;
              }
-@@ -1589,7 +1515,7 @@
+@@ -1514,7 +1431,7 @@
              }
          });
  
@@ -606,7 +592,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
              craftItemResult.setResultMatrix(i, CraftItemStack.asBukkitCopy(craftingContainer.getItem(i)));
          }
  
-@@ -1644,12 +1570,12 @@
+@@ -1569,12 +1486,12 @@
          final RecipeManager recipeManager = this.getServer().getRecipeManager();
          for (NamespacedKey recipeKey : recipeKeys) {
              final ResourceKey<net.minecraft.world.item.crafting.Recipe<?>> id = CraftNamespacedKey.toResourceKey(Registries.RECIPE, recipeKey);
@@ -621,7 +607,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
          }
          return anyRemoved;
      }
-@@ -1975,7 +1901,7 @@
+@@ -1891,7 +1808,7 @@
  
          OfflinePlayer result = getPlayerExact(name);
          if (result == null) {
@@ -630,7 +616,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
  
              if (profile != null) {
                  result = getOfflinePlayer(profile);
-@@ -2318,7 +2244,7 @@
+@@ -2231,7 +2148,7 @@
  
      @Override
      public boolean isPrimaryThread() {
@@ -639,7 +625,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      @Override
-@@ -2511,13 +2437,13 @@
+@@ -2424,13 +2341,13 @@
          Preconditions.checkArgument(key != null, "key cannot be null");
  
          AdvancementHolder advancement = this.console.getAdvancements().get(CraftNamespacedKey.toMinecraft(key));
@@ -655,12 +641,12 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
          );
      }
  
-@@ -2672,12 +2598,12 @@
+@@ -2585,12 +2502,12 @@
          Preconditions.checkArgument(selector != null, "selector cannot be null");
          Preconditions.checkArgument(sender != null, "CommandSender sender cannot be null");
  
--        EntityArgument arg = EntityArgument.entities();
-+        io.izzel.arclight.common.bridge.core.commands.arguments.EntityArgumentBridge arg = EntityArgument.entities();
+-        EntityArgument arg = new EntityArgument(false, false);
++        io.izzel.arclight.common.bridge.core.commands.arguments.EntityArgumentBridge arg = new EntityArgument(false, false);
          List<? extends net.minecraft.world.entity.Entity> entities;
  
          try {
@@ -670,7 +656,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
              Preconditions.checkArgument(!reader.canRead(), "Spurious trailing data in selector: %s", selector);
          } catch (CommandSyntaxException ex) {
              throw new IllegalArgumentException("Could not parse selector: " + selector, ex);
-@@ -2704,14 +2630,12 @@
+@@ -2617,14 +2534,12 @@
  
      @Override
      public long[] getTickTimes() {
@@ -687,16 +673,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      private final org.bukkit.Server.Spigot spigot = new org.bukkit.Server.Spigot() {
-@@ -2734,7 +2658,7 @@
- 
-         @Override
-         public YamlConfiguration getPaperConfig() {
--            return CraftServer.this.console.paperConfigurations.createLegacyObject(CraftServer.this.console);
-+            return io.izzel.arclight.common.mod.server.ArclightServer.getPaperConfigurations().createLegacyObject(CraftServer.this.console);
-         }
- 
-         @Override
-@@ -2938,7 +2862,7 @@
+@@ -2830,7 +2745,7 @@
  
      @Override
      public int getCurrentTick() {
@@ -705,7 +682,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      @Override
-@@ -2946,11 +2870,9 @@
+@@ -2838,11 +2753,9 @@
          return net.minecraft.server.MinecraftServer.getServer().hasStopped();
      }
  
@@ -718,11 +695,12 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java 
      }
  
      @Override
-@@ -2970,6 +2892,6 @@
+@@ -2862,7 +2775,7 @@
  
      @Override
      public void allowPausing(final Plugin plugin, final boolean value) {
 -        this.console.addPluginAllowingSleep(plugin.getName(), value);
 +        throw new UnsupportedOperationException("Per-plugin server pausing control is not supported");
      }
- }
+ 
+     @Override

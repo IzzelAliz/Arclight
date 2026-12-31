@@ -1,7 +1,7 @@
 diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java b/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
-@@ -71,7 +71,7 @@
+@@ -73,7 +73,7 @@
      private final net.minecraft.world.level.LevelAccessor level;
      private final BlockPos position;
  
@@ -10,7 +10,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.
          this.level = level;
          this.position = position.immutable();
      }
-@@ -482,8 +482,17 @@
+@@ -484,8 +484,17 @@
  
          // Modelled off Player#hasCorrectToolForDrops
          if (!state.isAir() && (item == null || !state.requiresCorrectToolForDrops() || nmsItem.isCorrectToolForDrops(state))) {
@@ -30,13 +30,13 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.
              result = true;
          }
  
-@@ -501,8 +510,18 @@
+@@ -503,8 +512,18 @@
          }
          if (result) {
              // special cases
 -            if (block instanceof net.minecraft.world.level.block.IceBlock iceBlock) {
 -                iceBlock.afterDestroy(this.level.getMinecraftWorld(), this.position, nmsItem);
-+            if (block instanceof net.minecraft.world.level.block.IceBlock) {
++            if (block instanceof net.minecraft.world.level.block.IceBlock ice) {
 +                var world = this.level.getMinecraftWorld();
 +                if (!net.minecraft.world.item.enchantment.EnchantmentHelper.hasTag(nmsItem, net.minecraft.tags.EnchantmentTags.PREVENTS_ICE_MELTING)) {
 +                    if (world.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES, this.position)) {
@@ -44,14 +44,14 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.
 +                    } else {
 +                        BlockState below = world.getBlockState(this.position.below());
 +                        if (below.is(BlockTags.BLOCKS_MOTION) || below.liquid()) {
-+                            world.setBlockAndUpdate(this.position, net.minecraft.world.level.block.IceBlock.meltsInto());
++                            world.setBlockAndUpdate(this.position, ice.meltsInto());
 +                        }
 +                    }
 +                }
              } else if (block instanceof net.minecraft.world.level.block.TurtleEggBlock turtleEggBlock) {
                  turtleEggBlock.decreaseEggs(this.level.getMinecraftWorld(), this.position, state);
              }
-@@ -515,48 +534,12 @@
+@@ -517,48 +536,12 @@
          Direction direction = blockFaceToNotch(face);
          Preconditions.checkArgument(direction != null, face + " is not a valid cartesian face");
  
@@ -105,7 +105,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.
      }
  
      @Override
-@@ -638,7 +621,15 @@
+@@ -640,7 +623,15 @@
          Vec3 startPos = CraftLocation.toVec3(start);
          Vec3 endPos = startPos.add(dir.getX(), dir.getY(), dir.getZ());
  

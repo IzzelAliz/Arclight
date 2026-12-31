@@ -3,19 +3,16 @@ package io.izzel.arclight.common.mixin.vanilla.world.level.block;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.izzel.arclight.api.ArclightPlatform;
+import io.izzel.arclight.common.bridge.core.world.level.block.FireBlockBridge;
 import io.izzel.arclight.common.mod.mixins.annotation.OnlyInPlatform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.FireBlock;
-import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import org.bukkit.Bukkit;
-import org.bukkit.craftbukkit.block.CraftBlock;
-import org.bukkit.craftbukkit.event.CraftEventFactory;
-import org.bukkit.event.block.BlockBurnEvent;
-import org.bukkit.event.block.TNTPrimeEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -91,25 +88,18 @@ public abstract class FireBlockMixin_Vanilla {
         require = 1, expect = 1, allow = 1
     )
     private void arclight$blockBurn(Level level, BlockPos targetPos, int chance,
-            RandomSource random, int age, CallbackInfo ci, @Local BlockState oldState) {
+            RandomSource random, int age, CallbackInfo ci, @Local BlockState oldState,
+            @Share(value = "source", namespace = "arclight:burn") LocalRef<BlockPos> source) {
         // Claim before any plugin callback; a direct nested checkBurnOut has no invocation owner.
         BlockPos sourcePos = arclight$claimBurnSource(level, targetPos);
         if (sourcePos == null) {
             return;
         }
 
-        BlockBurnEvent burnEvent = new BlockBurnEvent(
-            CraftBlock.at(level, targetPos), CraftBlock.at(level, sourcePos));
-        Bukkit.getPluginManager().callEvent(burnEvent);
-        if (burnEvent.isCancelled()) {
+        if (!FireBlockBridge.allowBurn(level, targetPos, sourcePos, oldState)) {
             ci.cancel();
             return;
         }
-
-        if (oldState.getBlock() instanceof TntBlock
-                && !CraftEventFactory.callTNTPrimeEvent(level, targetPos,
-                    TNTPrimeEvent.PrimeCause.FIRE, null, sourcePos)) {
-            ci.cancel();
-        }
+        source.set(sourcePos);
     }
 }

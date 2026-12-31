@@ -26,14 +26,14 @@ public abstract class ItemEntityMixin_ActivationRange_Forge extends EntityMixin_
     @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V", at = @At("RETURN"))
     private void activationRange$init(EntityType<? extends ItemEntity> entityType, Level world, CallbackInfo ci) {
         if (DistValidate.isValid(this.level())) {
-            this.lifespan = ((WorldBridge) this.level()).bridge$spigotConfig().itemDespawnRate;
+            this.lifespan = ((WorldBridge) this.level()).bridge$paperConfig().entities.spawning.itemDespawnRate;
         }
     }
 
     @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V", at = @At("RETURN"))
     private void activationRange$init(Level worldIn, double x, double y, double z, ItemStack stack, CallbackInfo ci) {
         if (DistValidate.isValid(this.level()) && this.lifespan == 6000) {
-            this.lifespan = ((WorldBridge) this.level()).bridge$spigotConfig().itemDespawnRate;
+            this.lifespan = ((WorldBridge) this.level()).bridge$paperConfig().entities.spawning.itemDespawnRate;
         }
     }
 

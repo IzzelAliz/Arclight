@@ -1,0 +1,30 @@
+diff --git a/paper-server/src/main/java/io/papermc/paper/configuration/StandaloneRegistries.java b/paper-server/src/main/java/io/papermc/paper/configuration/StandaloneRegistries.java
+--- a/paper-server/src/main/java/io/papermc/paper/configuration/StandaloneRegistries.java
++++ b/paper-server/src/main/java/io/papermc/paper/configuration/StandaloneRegistries.java
+@@ -1,6 +1,5 @@
+ package io.papermc.paper.configuration;
+ 
+-import io.papermc.paper.plugin.lifecycle.event.registrar.ReloadableRegistrarEvent;
+ import java.util.List;
+ import java.util.stream.Stream;
+ import net.minecraft.commands.Commands;
+@@ -46,16 +45,16 @@
+             final List<Registry.PendingTags<?>> pendingTags = TagLoader.loadTagsForExistingRegistries(resourceManager, layers.getLayer(RegistryLayer.STATIC));
+ 
+             final List<HolderLookup.RegistryLookup<?>> staticLookups = TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.WORLD), pendingTags);
+-            final RegistryAccess.Frozen worldRegistries = RegistryDataLoader.load(resourceManager, staticLookups, RegistryDataLoader.WORLD_REGISTRIES, Util.backgroundExecutor(), ReloadableRegistrarEvent.Cause.INITIAL).join();
++            final RegistryAccess.Frozen worldRegistries = RegistryDataLoader.load(resourceManager, staticLookups, RegistryDataLoader.WORLD_REGISTRIES, Util.backgroundExecutor()).join();
+             layers = layers.replaceFrom(RegistryLayer.WORLD, worldRegistries);
+ 
+             final List<HolderLookup.RegistryLookup<?>> worldLookups = Stream.concat(staticLookups.stream(), worldRegistries.listRegistries()).toList();
+-            final RegistryAccess.Frozen dimensionRegistries = RegistryDataLoader.load(resourceManager, worldLookups, RegistryDataLoader.DIMENSION_REGISTRIES, Util.backgroundExecutor(), ReloadableRegistrarEvent.Cause.INITIAL).join();
++            final RegistryAccess.Frozen dimensionRegistries = RegistryDataLoader.load(resourceManager, worldLookups, RegistryDataLoader.DIMENSION_REGISTRIES, Util.backgroundExecutor()).join();
+             layers = layers.replaceFrom(RegistryLayer.DIMENSIONS, dimensionRegistries);
+ 
+             ReloadableServerResources.loadResources(
+                 resourceManager, layers, pendingTags, dataConfiguration.enabledFeatures(), Commands.CommandSelection.DEDICATED,
+-                LevelBasedPermissionSet.ALL_PERMISSIONS, Util.backgroundExecutor(), Runnable::run, ReloadableRegistrarEvent.Cause.INITIAL
++                LevelBasedPermissionSet.ALL_PERMISSIONS, Util.backgroundExecutor(), Runnable::run
+             ).join().updateComponentsAndStaticRegistryTags();
+             return layers.compositeAccess();
+         }

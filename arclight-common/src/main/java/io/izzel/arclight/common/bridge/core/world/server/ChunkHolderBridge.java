@@ -11,6 +11,8 @@ public interface ChunkHolderBridge {
 
     int bridge$getOldTicketLevel();
 
+    void bridge$setAsyncLoadUrgent(boolean urgent);
+
     LevelChunk bridge$getFullChunkNow();
 
     LevelChunk bridge$getFullChunkUnchecked();

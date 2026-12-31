@@ -1,0 +1,11 @@
+--- a/paper-server/src/main/java/io/papermc/paper/console/ConsoleClientSuggestionContext.java
++++ b/paper-server/src/main/java/io/papermc/paper/console/ConsoleClientSuggestionContext.java
+@@ -33,7 +33,7 @@
+  * like a client asks the server.</p>
+  */
+ @NullMarked
+-public final class ConsoleClientSuggestionContext implements SuggestionContext {
++public final class ConsoleClientSuggestionContext implements SuggestionContext, io.izzel.arclight.common.bridge.core.commands.CommandContextBridge {
+     private final ConsoleCommandView view;
+     private final PermissionSet permissions;
+     private final boolean allowsSelectors;

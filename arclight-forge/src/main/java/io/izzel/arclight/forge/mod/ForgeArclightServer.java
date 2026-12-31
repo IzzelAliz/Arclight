@@ -4,7 +4,6 @@ import io.izzel.arclight.api.ArclightPlatform;
 import io.izzel.arclight.api.ArclightServer;
 import io.izzel.arclight.api.TickingTracker;
 import io.izzel.arclight.common.mod.server.api.DefaultTickingTracker;
-import net.minecraftforge.common.EventBusMigrationHelper;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
 import io.izzel.arclight.api.Unsafe;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -27,12 +26,6 @@ public class ForgeArclightServer implements ArclightServer {
                     group.register(Unsafe.lookup().in(type), type);
                 } else {
                     group.register(Unsafe.lookup().in(target.getClass()), target);
-                }
-            } else if (bus instanceof EventBusMigrationHelper helper) {
-                if (target instanceof Class<?> type) {
-                    helper.register(type);
-                } else {
-                    helper.register(target);
                 }
             } else {
                 throw new IllegalArgumentException("Unknown bus type " + bus + " on platform " + ArclightPlatform.current());

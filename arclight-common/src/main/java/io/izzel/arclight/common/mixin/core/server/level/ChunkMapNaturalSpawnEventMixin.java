@@ -40,7 +40,7 @@ public abstract class ChunkMapNaturalSpawnEventMixin implements NaturalSpawnSele
     public void bridge$prepareNaturalSpawnEvents() {
         for (ServerPlayer player : this.level.players()) {
             var bukkitPlayer = ((ServerPlayerBridge) player).bridge$getBukkitEntity();
-            int radius = Math.min(((WorldBridge) this.level).bridge$spigotConfig().mobSpawnRange, bukkitPlayer.getViewDistance());
+            int radius = Math.min(((WorldBridge) this.level).bridge$paperConfig().entities.spawning.mobSpawnRange, bukkitPlayer.getViewDistance());
             radius = Math.min(radius, 8);
             var event = new PlayerNaturallySpawnCreaturesEvent(bukkitPlayer, (byte) radius);
             this.arclight$naturalSpawnEvents.put(player, event);

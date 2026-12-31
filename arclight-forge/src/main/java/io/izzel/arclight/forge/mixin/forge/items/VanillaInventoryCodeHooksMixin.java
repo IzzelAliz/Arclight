@@ -65,7 +65,7 @@ public abstract class VanillaInventoryCodeHooksMixin {
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 if (source instanceof HopperBlockEntity hopper) {
-                    hopper.setCooldown(((WorldBridge) source.getLevel()).bridge$spigotConfig().hopperTransfer);
+                    hopper.setCooldown(((WorldBridge) source.getLevel()).bridge$paperConfig().tickRates.hopperTransfer);
                 }
                 // Delay hopper checks
                 // Arclight: we can return stack directly so we use vanilla revert logic and eventually return false if none is transferred
@@ -104,7 +104,7 @@ public abstract class VanillaInventoryCodeHooksMixin {
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             if (hopper instanceof HopperBlockEntity entity) {
-                entity.setCooldown(((WorldBridge) entity.getLevel()).bridge$spigotConfig().hopperTransfer);
+                entity.setCooldown(((WorldBridge) entity.getLevel()).bridge$paperConfig().tickRates.hopperTransfer);
             }
             // Delay hopper checks
             // Arclight: we can return stack directly so we use vanilla revert logic and eventually return false if none is transferred

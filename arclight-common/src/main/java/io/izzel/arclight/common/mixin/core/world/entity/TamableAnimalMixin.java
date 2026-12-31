@@ -19,7 +19,7 @@ public abstract class TamableAnimalMixin extends AnimalMixin {
     // @formatter:off
     @Shadow public abstract boolean isTame();
 
-    @org.spongepowered.asm.mixin.injection.Inject(method = "feed", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/TamableAnimal;heal(F)V"))
+    @org.spongepowered.asm.mixin.injection.Inject(method = "feed", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/TamableAnimal;healNaturally(F)V"))
     private void arclight$foodHeal(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         this.bridge$pushHealReason(org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.EATING);
     }

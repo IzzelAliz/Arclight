@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
@@ -35,6 +36,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.ArrayList;
 import java.util.function.Consumer;
 
 @Mixin(ItemStack.class)
@@ -50,7 +52,7 @@ public abstract class ItemStackMixin_Vanilla {
     @WrapMethod(method = "useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;")
     private InteractionResult arclight$signPlacement(UseOnContext context, Operation<InteractionResult> original) {
         return io.izzel.arclight.common.mod.util.TreeCapture.useOn(
-            (ItemStack) (Object) this, context, () -> ArclightEventFactory.useSignItem(context, original));
+            (ItemStack) (Object) this, context, () -> ArclightEventFactory.useItemOnBlock(context, original));
     }
 
     /**
@@ -67,21 +69,30 @@ public abstract class ItemStackMixin_Vanilla {
             Item item = this.getItem();
             InteractionResult interactionResult;
             ItemStack oldStack = this.copy();
+            WorldBridge world = (WorldBridge) useOnContext.getLevel();
             if (!(item instanceof BucketItem || item instanceof SolidBucketItem)) {
-                ((WorldBridge) useOnContext.getLevel()).bridge$platform$startCaptureBlockBreak();
+                world.bridge$platform$startCaptureBlockBreak();
             }
-            interactionResult = item.useOn(useOnContext);
-            ((WorldBridge) useOnContext.getLevel()).bridge$platform$endCaptureBlockBreak();
+            var drops = new ArrayList<ItemEntity>();
+            var previousDrops = world.bridge$swapPlacementDrops(drops);
+            try {
+                interactionResult = item.useOn(useOnContext);
+            } finally {
+                world.bridge$swapPlacementDrops(previousDrops);
+                world.bridge$platform$endCaptureBlockBreak();
+            }
             if (player != null && interactionResult instanceof InteractionResult.Success success && success.wasItemInteraction()) {
-                interactionResult = ArclightEventFactory.onBlockPlace(useOnContext, player, oldStack, (ItemStack) (Object) this, interactionResult);
+                interactionResult = ArclightEventFactory.onBlockPlace(useOnContext, player, oldStack, (ItemStack) (Object) this, interactionResult, drops);
                 if (interactionResult != InteractionResult.FAIL) {
                     io.izzel.arclight.common.mod.util.TreeCapture.award(
                         player, () -> player.awardStat(Stats.ITEM_USED.get(item)));
                 }
+            } else {
+                world.bridge$commitPlacementDrops(drops);
             }
 
-            ((WorldBridge) useOnContext.getLevel()).bridge$getCapturedBlockEntity().clear();
-            ((WorldBridge) useOnContext.getLevel()).bridge$getCapturedBlockState().clear();
+            world.bridge$getCapturedBlockEntity().clear();
+            world.bridge$getCapturedBlockState().clear();
             return interactionResult;
         }
     }

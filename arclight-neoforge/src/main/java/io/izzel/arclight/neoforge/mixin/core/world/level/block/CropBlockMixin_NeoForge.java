@@ -4,13 +4,8 @@ import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.util.TriState;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import io.izzel.arclight.mixin.Decorate;
-import io.izzel.arclight.mixin.DecorationOps;
-import io.izzel.arclight.mixin.Local;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -47,11 +42,6 @@ public abstract class CropBlockMixin_NeoForge {
         return CraftEventFactory.callEntityChangeBlockEvent(entity, pos, Blocks.AIR.defaultBlockState(), !EventHooks.canEntityGrief(world, entity));
     }
 
-    @Decorate(method = "getGrowthSpeed", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;canSustainPlant(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/util/TriState;", remap = false))
-    private static TriState arclight$cropSoilArgument(BlockState soil, BlockGetter level, BlockPos soilPos, Direction face, BlockState ignored, @Local(ordinal = 0) BlockState crop) throws Throwable {
-        return (TriState) DecorationOps.callsite().invoke(soil, level, soilPos, face, crop);
-    }
-
     @Inject(method = "getGrowthSpeed", cancellable = true, at = @At("RETURN"))
     private static void arclight$spigotModifier(BlockState state, BlockGetter blockGetter, BlockPos pos, CallbackInfoReturnable<Float> cir) {
         var block = state.getBlock();
@@ -60,13 +50,13 @@ public abstract class CropBlockMixin_NeoForge {
         if (!(block instanceof StemBlock) && blockGetter instanceof WorldBridge bridge) {
             int modifier;
             if (block == Blocks.BEETROOTS) {
-                modifier = bridge.bridge$spigotConfig().beetrootModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.beetroot;
             } else if (block == Blocks.CARROTS) {
-                modifier = bridge.bridge$spigotConfig().carrotModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.carrot;
             } else if (block == Blocks.POTATOES) {
-                modifier = bridge.bridge$spigotConfig().potatoModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.potato;
             } else {
-                modifier = bridge.bridge$spigotConfig().wheatModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.wheat;
             }
             var f = cir.getReturnValueF();
             f /= (100F / modifier);

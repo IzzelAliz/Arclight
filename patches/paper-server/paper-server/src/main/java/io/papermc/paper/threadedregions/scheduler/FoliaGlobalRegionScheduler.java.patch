@@ -99,15 +99,6 @@
  
          private GlobalScheduledTask(final Plugin plugin, final long repeatDelay, final Consumer<ScheduledTask> run) {
              this.plugin = plugin;
-@@ -155,7 +168,7 @@
-         }
- 
-         private final int getStateVolatile() {
--            return (int)STATE_HANDLE.get(this);
-+            return (int)STATE_HANDLE.getVolatile(this);
-         }
- 
-         private final int compareAndExchangeStateVolatile(final int expect, final int update) {
 @@ -168,6 +181,10 @@
  
          @Override

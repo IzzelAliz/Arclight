@@ -29,8 +29,8 @@ public abstract class ServerLevel_WeatherMixin extends Level {
 
     @Shadow public abstract SavedDataStorage getDataStorage();
 
-    protected ServerLevel_WeatherMixin(WritableLevelData levelData, ResourceKey<Level> dimension, RegistryAccess registryAccess, Holder<DimensionType> dimensionType, boolean isClientSide, boolean isDebug, long biomeZoomSeed, int maxChainedNeighborUpdates) {
-        super(levelData, dimension, registryAccess, dimensionType, isClientSide, isDebug, biomeZoomSeed, maxChainedNeighborUpdates);
+    protected ServerLevel_WeatherMixin(WritableLevelData levelData, ResourceKey<Level> dimension, RegistryAccess registryAccess, Holder<DimensionType> dimensionType, boolean isClientSide, int maxChainedNeighborUpdates) {
+        super(levelData, dimension, registryAccess, dimensionType, isClientSide, maxChainedNeighborUpdates);
     }
 
     @Group(name = "arclight$weatherBroadcasts", min = 6, max = 6)

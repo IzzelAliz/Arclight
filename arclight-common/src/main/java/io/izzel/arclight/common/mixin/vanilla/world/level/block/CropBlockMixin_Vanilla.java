@@ -35,13 +35,13 @@ public abstract class CropBlockMixin_Vanilla extends BlockMixin {
         if (!(block instanceof StemBlock) && blockGetter instanceof WorldBridge bridge) {
             int modifier;
             if (block == Blocks.BEETROOTS) {
-                modifier = bridge.bridge$spigotConfig().beetrootModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.beetroot;
             } else if (block == Blocks.CARROTS) {
-                modifier = bridge.bridge$spigotConfig().carrotModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.carrot;
             } else if (block == Blocks.POTATOES) {
-                modifier = bridge.bridge$spigotConfig().potatoModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.potato;
             } else {
-                modifier = bridge.bridge$spigotConfig().wheatModifier;
+                modifier = bridge.bridge$paperConfig().growthModifiers.wheat;
             }
             var f = cir.getReturnValueF();
             f /= (100F / modifier);

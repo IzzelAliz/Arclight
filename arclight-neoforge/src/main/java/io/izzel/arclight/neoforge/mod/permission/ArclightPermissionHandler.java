@@ -2,7 +2,7 @@ package io.izzel.arclight.neoforge.mod.permission;
 
 import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.neoforged.neoforge.server.permission.handler.IPermissionHandler;
 import net.neoforged.neoforge.server.permission.nodes.PermissionDynamicContext;
 import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
@@ -34,11 +34,12 @@ public final class ArclightPermissionHandler implements IPermissionHandler {
 
     @SuppressWarnings("unchecked")
     @Override
-    public <T> T getPermission(ServerPlayer player, PermissionNode<T> node, PermissionDynamicContext<?>... context) {
-        if (node.getType() == PermissionTypes.BOOLEAN) {
+    public <T> T getPermission(PermissionSetSupplier target, PermissionNode<T> node, PermissionDynamicContext<?>... context) {
+        var player = target.player();
+        if (player != null && node.getType() == PermissionTypes.BOOLEAN) {
             return (T) (Object) ((ServerPlayerBridge) player).bridge$getBukkitEntity().hasPermission(node.getNodeName());
         } else {
-            return delegate.getPermission(player, node, context);
+            return delegate.getPermission(target, node, context);
         }
     }
 

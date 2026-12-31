@@ -12,7 +12,7 @@
   "net/minecraft/world/level/storage/TagValueOutput": [
     {
       "name": "createWrappingWithContext",
-      "descriptor": "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/TagValueOutput;",
+      "descriptor": "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/TagValueOutput;",
       "mixin": "io/izzel/arclight/common/mixin/core/world/level/storage/TagValueOutputMixin"
     }
   ],
@@ -42,13 +42,6 @@
       "name": "createGlobal",
       "descriptor": "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/ValueInput;",
       "mixin": "io/izzel/arclight/common/mixin/core/world/level/storage/TagValueInputMixin"
-    }
-  ],
-  "net/minecraft/world/level/block/DispenserBlock": [
-    {
-      "name": "getDispenseBehavior",
-      "descriptor": "(Lnet/minecraft/core/dispenser/BlockSource;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/core/dispenser/DispenseItemBehavior;",
-      "mixin": "io/izzel/arclight/common/mixin/core/world/level/block/DispenserBlockMixin"
     }
   ],
   "net/minecraft/world/level/NaturalSpawner": [
@@ -188,6 +181,9 @@
     "net/minecraft/world/level/Level": ["io/izzel/arclight/common/bridge/core/world/level/WorldBridge", "io/izzel/arclight/common/bridge/core/world/level/TreeCaptureBridge"]
   },
   "injected_fields": {
+    "net/minecraft/commands/Commands": [
+      {"name": "upstreamDispatcher", "descriptor": "Lcom/mojang/brigadier/CommandDispatcher;", "access": ["public"], "mixin": "io/izzel/arclight/common/mixin/core/commands/CommandsMixin", "signature": "Lcom/mojang/brigadier/CommandDispatcher<Lnet/minecraft/commands/CommandSourceStack;>;"}
+    ],
     "net/minecraft/world/entity/player/Player": [
       {"name": "flyingFallDamage", "descriptor": "Lnet/kyori/adventure/util/TriState;", "access": ["public"], "mixin": "io/izzel/arclight/common/mixin/core/world/entity/player/PlayerMixin"},
       {"name": "fauxSleeping", "descriptor": "Z", "access": ["public"], "mixin": "io/izzel/arclight/common/mixin/core/world/entity/player/PlayerMixin"}
@@ -272,6 +268,7 @@
         "mixin": "io/izzel/arclight/common/mixin/core/server/MinecraftServerMixin"
       },
       {"name": "console", "descriptor": "Lorg/bukkit/command/ConsoleCommandSender;", "access": ["public"], "mixin": "io/izzel/arclight/common/mixin/core/server/MinecraftServerMixin"},
+      {"name": "consoleCommandView", "descriptor": "Lio/papermc/paper/console/ConsoleCommandView;", "access": ["public", "volatile"], "mixin": "io/izzel/arclight/common/mixin/core/server/MinecraftServerMixin"},
       {"name": "processQueue", "descriptor": "Ljava/util/Queue;", "access": ["public"], "mixin": "io/izzel/arclight/common/mixin/core/server/MinecraftServerMixin", "signature": "Ljava/util/Queue<Ljava/lang/Runnable;>;"}
     ],
     "net/minecraft/server/level/ServerLevel": [

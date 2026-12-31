@@ -72,6 +72,24 @@ public abstract class FishingHookMixin extends ProjectileMixin implements Fishin
 
     public int maxLureTime = 80;
 
+    @org.spongepowered.asm.mixin.Unique private float arclight$maxFishHookDistance = 32.0F;
+
+    @Override
+    public float bridge$getMaxFishHookDistance() {
+        return this.arclight$maxFishHookDistance;
+    }
+
+    @Override
+    public void bridge$setMaxFishHookDistance(float distance) {
+        this.arclight$maxFishHookDistance = distance;
+    }
+
+    @org.spongepowered.asm.mixin.injection.ModifyConstant(method = "shouldStopFishing", require = 1, allow = 1,
+        constant = @org.spongepowered.asm.mixin.injection.Constant(doubleValue = 1024.0D))
+    private double arclight$fishingDistance(double original) {
+        return this.arclight$maxFishHookDistance * this.arclight$maxFishHookDistance;
+    }
+
     public float minLureAngle = 0.0F;
 
     public float maxLureAngle = 360.0F;

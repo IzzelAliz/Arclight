@@ -1,6 +1,7 @@
 package io.izzel.arclight.neoforge.mod.permission;
 
 import io.izzel.arclight.api.Unsafe;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.server.permission.PermissionAPI;
 import net.neoforged.neoforge.server.permission.handler.IPermissionHandler;
@@ -31,7 +32,7 @@ public class ArclightNeoForgePermissible extends PermissibleBase {
     public boolean hasPermission(@NotNull String inName) {
         var node = newNode(inName, (player, playerUUID, context) -> super.hasPermission(inName));
         if (player.getHandle() instanceof ServerPlayer player) {
-            return getHandler().getPermission(player, node);
+            return getHandler().getPermission(ParseContext.of(player), node);
         } else {
             return getHandler().getOfflinePermission(player.getUniqueId(), node);
         }
@@ -41,7 +42,7 @@ public class ArclightNeoForgePermissible extends PermissibleBase {
     public boolean hasPermission(@NotNull Permission perm) {
         var node = newNode(perm.getName(), (player, playerUUID, context) -> super.hasPermission(perm));
         if (player.getHandle() instanceof ServerPlayer player) {
-            return getHandler().getPermission(player, node);
+            return getHandler().getPermission(ParseContext.of(player), node);
         } else {
             return getHandler().getOfflinePermission(player.getUniqueId(), node);
         }

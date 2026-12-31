@@ -28,13 +28,17 @@ public final class ConnectionLoginValidation {
         return ((ConnectionLoginValidationBridge) connection).bridge$getLoginValidationState();
     }
 
-    /** Call immediately before the retained PlayerLoginEvent dispatch. */
-    public static PlayerLoginEvent.Result beforeLegacyLogin(Connection connection, ServerLoginPacketListenerImpl listener, PlayerLoginEvent legacy) {
+    public static PaperPlayerLoginConnection loginConnection(Connection connection, ServerLoginPacketListenerImpl listener) {
         State state = state(connection);
         if (state.loginConnection == null) {
             state.loginConnection = new PaperPlayerLoginConnection(listener);
         }
-        var event = new PlayerConnectionValidateLoginEvent(state.loginConnection,
+        return state.loginConnection;
+    }
+
+    /** Call immediately before the retained PlayerLoginEvent dispatch. */
+    public static PlayerLoginEvent.Result beforeLegacyLogin(Connection connection, ServerLoginPacketListenerImpl listener, PlayerLoginEvent legacy) {
+        var event = new PlayerConnectionValidateLoginEvent(loginConnection(connection, listener),
             legacy.getResult() == PlayerLoginEvent.Result.ALLOWED ? null : legacy.kickMessage());
         event.callEvent();
         if (event.isAllowed()) {

@@ -92,15 +92,6 @@
  
          private EntityScheduledTask(final Plugin plugin, final long repeatDelay, final Consumer<ScheduledTask> run, final Runnable retired) {
              this.plugin = plugin;
-@@ -135,7 +137,7 @@
-         }
- 
-         private final int getStateVolatile() {
--            return (int)STATE_HANDLE.get(this);
-+            return (int)STATE_HANDLE.getVolatile(this);
-         }
- 
-         private final int compareAndExchangeStateVolatile(final int expect, final int update) {
 @@ -150,7 +152,7 @@
          public void accept(final Entity entity) {
              if (!this.plugin.isEnabled()) {

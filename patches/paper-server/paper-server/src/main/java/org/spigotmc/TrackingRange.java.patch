@@ -1,15 +1,5 @@
-diff --git a/paper-server/src/main/java/org/spigotmc/TrackingRange.java b/paper-server/src/main/java/org/spigotmc/TrackingRange.java
 --- a/paper-server/src/main/java/org/spigotmc/TrackingRange.java
 +++ b/paper-server/src/main/java/org/spigotmc/TrackingRange.java
-@@ -25,7 +25,7 @@
-             return defaultRange;
-         }
- 
--        final SpigotWorldConfig config = entity.level().spigotConfig;
-+        final SpigotWorldConfig config = ((io.izzel.arclight.common.bridge.core.world.level.WorldBridge) entity.level()).bridge$spigotConfig();
-         if (entity instanceof ServerPlayer) {
-             return config.playerTrackingRange;
-         }
 @@ -35,16 +35,12 @@
              return ((ServerLevel) entity.level()).getChunkSource().chunkMap.serverViewDistance << 4;
          }
@@ -19,11 +9,11 @@ diff --git a/paper-server/src/main/java/org/spigotmc/TrackingRange.java b/paper-
 +        switch (io.izzel.arclight.common.mod.util.TrackingCategory.of(entity)) {
              case MONSTER:
 -            case FLYING_MONSTER:
-                 return config.monsterTrackingRange;
+                 return config.entities.trackingRange.monster;
 -            case WATER:
 -            case VILLAGER:
              case ANIMAL:
-                 return config.animalTrackingRange;
+                 return config.entities.trackingRange.animal;
 -            case MISC:
 +            case OTHER:
          }

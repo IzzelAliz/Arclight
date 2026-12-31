@@ -11,7 +11,6 @@ import io.izzel.arclight.common.bridge.core.world.IInventoryBridge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -21,7 +20,6 @@ import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
-import org.bukkit.craftbukkit.inventory.CraftInventoryDoubleChest;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -68,17 +66,15 @@ public abstract class CrafterBlockMixin {
             @Local(argsOnly = true) CrafterBlockEntity source,
             @Local Container destination,
             @Share("arclight$crafterContainerMoveEvent") LocalRef<InventoryMoveItemEvent> eventRef,
-            @Share("arclight$crafterContainerMoveCancelled") LocalBooleanRef cancelled) {
+            @Share(value = "containerMoveCancelled", namespace = "arclight:crafter") LocalBooleanRef cancelled) {
         ItemStack offered = original.call(results);
         if (destination == null) {
             return offered;
         }
 
-        Inventory destinationInventory = destination instanceof CompoundContainer compound
-            ? new CraftInventoryDoubleChest(compound)
-            : ((IInventoryBridge) destination).getOwnerInventory();
+        Inventory destinationInventory = IInventoryBridge.getTransferInventory(destination);
         InventoryMoveItemEvent event = new InventoryMoveItemEvent(
-            ((IInventoryBridge) source).getOwnerInventory(),
+            IInventoryBridge.getTransferInventory(source),
             CraftItemStack.asCraftMirror(offered),
             destinationInventory,
             true
@@ -98,7 +94,7 @@ public abstract class CrafterBlockMixin {
     )
     private ItemStack arclight$crafterLargeMove(Container source, Container destination, ItemStack stack, Direction direction,
             Operation<ItemStack> original,
-            @Share("arclight$crafterContainerMoveCancelled") LocalBooleanRef cancelled) {
+            @Share(value = "containerMoveCancelled", namespace = "arclight:crafter") LocalBooleanRef cancelled) {
         // Fixed CB breaks the one-at-a-time insertion loop on cancellation; return the untouched
         // offer so that the existing output remainder is spawned rather than inserted.
         return cancelled.get() ? stack : original.call(source, destination, stack, direction);
@@ -111,7 +107,7 @@ public abstract class CrafterBlockMixin {
     )
     private ItemStack arclight$crafterNormalMove(Container source, Container destination, ItemStack stack, Direction direction,
             Operation<ItemStack> original,
-            @Share("arclight$crafterContainerMoveCancelled") LocalBooleanRef cancelled) {
+            @Share(value = "containerMoveCancelled", namespace = "arclight:crafter") LocalBooleanRef cancelled) {
         // Fixed CB breaks on unchanged count, then its caller spawns the residual output.
         return cancelled.get() ? stack : original.call(source, destination, stack, direction);
     }

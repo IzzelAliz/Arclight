@@ -4,7 +4,6 @@ import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 
 import com.google.common.collect.Lists;
 import com.mojang.authlib.GameProfile;
-import io.izzel.arclight.common.bridge.core.server.MinecraftServerBridge;
 import io.izzel.arclight.common.bridge.core.server.network.ServerCommonPacketListenerImplBridge;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -25,7 +24,6 @@ import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Eject;
 import io.izzel.arclight.mixin.Local;
 import io.papermc.paper.adventure.PaperAdventure;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.network.Connection;
@@ -42,7 +40,9 @@ import net.minecraft.network.protocol.game.ClientboundSetSimulationDistancePacke
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.RegistryLayer;
+import net.minecraft.server.ServerAdvancementManager;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
@@ -88,7 +88,6 @@ import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSpawnChangeEvent;
-import org.spigotmc.SpigotConfig;
 import org.spigotmc.event.player.PlayerSpawnLocationEvent;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -97,7 +96,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -190,6 +188,16 @@ public abstract class PlayerListMixin implements PlayerListBridge {
         }
     }
 
+    @Inject(method = {"placeNewPlayer", "remove(Lnet/minecraft/server/level/ServerPlayer;)V"}, at = @At("RETURN"))
+    private void arclight$consolePlayers(CallbackInfo ci) {
+        this.server.invalidateConsoleCommandData();
+    }
+
+    @Inject(method = "placeNewPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;teleport(DDDFF)V"))
+    private void arclight$initialPosition(Connection connection, ServerPlayer player, net.minecraft.server.network.CommonListenerCookie cookie, CallbackInfo ci) {
+        player.connection.resetPosition();
+    }
+
     @Inject(method = "placeNewPlayer", at = @At("HEAD"))
     private void arclight$loginTime(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
         player.loginTime = System.currentTimeMillis();
@@ -230,12 +238,12 @@ public abstract class PlayerListMixin implements PlayerListBridge {
 
     @Redirect(method = "placeNewPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;getViewDistance()I"))
     private int arclight$spigotViewDistance(PlayerList playerList, Connection netManager, ServerPlayer playerIn) {
-        return ((WorldBridge) playerIn.level()).bridge$spigotConfig().viewDistance;
+        return ((WorldBridge) playerIn.level()).bridge$paperConfig().chunks.viewDistance.or(playerList.getViewDistance());
     }
 
     @Redirect(method = "placeNewPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;getSimulationDistance()I"))
     private int arclight$spigotSimDistance(PlayerList instance, Connection netManager, ServerPlayer playerIn) {
-        return ((WorldBridge) playerIn.level()).bridge$spigotConfig().simulationDistance;
+        return ((WorldBridge) playerIn.level()).bridge$paperConfig().chunks.simulationDistance.or(instance.getSimulationDistance());
     }
 
     @Eject(method = "placeNewPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
@@ -284,21 +292,15 @@ public abstract class PlayerListMixin implements PlayerListBridge {
         }
     }
 
-    @ModifyArg(method = "removeAll()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;disconnect(Lnet/minecraft/network/chat/Component;)V"), index = 0, require = 1)
-    private Component arclight$restartDisconnectMessage(Component original) {
-        if (((MinecraftServerBridge) this.server).bridge$isRestarting()) {
-            return PaperAdventure.asVanilla(LegacyComponentSerializer.legacySection().deserialize(SpigotConfig.restartMessage));
-        }
-        return original;
-    }
-
     @Inject(method = "remove", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;save(Lnet/minecraft/server/level/ServerPlayer;)V"))
     private void arclight$playerQuitPre(ServerPlayer playerIn, CallbackInfo ci) {
         if (playerIn.inventoryMenu != playerIn.containerMenu) {
             ((ServerPlayerBridge) playerIn).bridge$getBukkitEntity().closeInventory();
         }
         var quitMessage = ArclightCaptures.getQuitMessage();
-        PlayerQuitEvent playerQuitEvent = new PlayerQuitEvent(((ServerPlayerBridge) playerIn).bridge$getBukkitEntity(), quitMessage != null ? quitMessage : "\u00A7e" + playerIn.getScoreboardName() + " left the game");
+        var quitReason = playerIn.connection != null && ((ServerGamePacketListenerImplBridge) playerIn.connection).bridge$isReconfiguring()
+            ? PlayerQuitEvent.QuitReason.RECONFIGURATION : null;
+        PlayerQuitEvent playerQuitEvent = new PlayerQuitEvent(((ServerPlayerBridge) playerIn).bridge$getBukkitEntity(), quitMessage != null ? quitMessage : "\u00A7e" + playerIn.getScoreboardName() + " left the game", quitReason);
         cserver.getPluginManager().callEvent(playerQuitEvent);
         ((ServerPlayerBridge) playerIn).bridge$getBukkitEntity().disconnect();
         // playerIn.doTick();
@@ -458,8 +460,8 @@ public abstract class PlayerListMixin implements PlayerListBridge {
 
     @Decorate(method = "respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;teleport(DDDFF)V"))
     private void arclight$respawnPackets(ServerGamePacketListenerImpl instance, double d, double e, double f, float g, float h, @Local(ordinal = -1) ServerPlayer player) throws Throwable {
-        player.connection.send(new ClientboundSetChunkCacheRadiusPacket(((WorldBridge) player.level()).bridge$spigotConfig().viewDistance));
-        player.connection.send(new ClientboundSetSimulationDistancePacket(((WorldBridge) player.level()).bridge$spigotConfig().simulationDistance));
+        player.connection.send(new ClientboundSetChunkCacheRadiusPacket(((WorldBridge) player.level()).bridge$paperConfig().chunks.viewDistance.or(this.server.getPlayerList().getViewDistance())));
+        player.connection.send(new ClientboundSetSimulationDistancePacket(((WorldBridge) player.level()).bridge$paperConfig().chunks.simulationDistance.or(this.server.getPlayerList().getSimulationDistance())));
         ((ServerGamePacketListenerImplBridge) player.connection).bridge$teleport(new Location(player.level().bridge$getWorld(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
         if (Blackhole.actuallyFalse()) {
             DecorationOps.callsite().invoke(instance, d, e, f, g, h);
@@ -561,6 +563,12 @@ public abstract class PlayerListMixin implements PlayerListBridge {
     private void arclight$removeMount(ServerPlayer serverPlayer, CallbackInfo ci) {
         serverPlayer.getRootVehicle().getPassengersAndSelf().forEach(entity ->
             ((EntityBridge) entity).bridge$pushEntityRemoveCause(EntityRemoveEvent.Cause.PLAYER_QUIT));
+    }
+
+    @Decorate(method = "reloadResources()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/PlayerAdvancements;reload(Lnet/minecraft/server/ServerAdvancementManager;)V"), require = 1, allow = 1)
+    private void arclight$saveBeforeReload(PlayerAdvancements advancements, ServerAdvancementManager manager) throws Throwable {
+        advancements.save();
+        DecorationOps.callsite().invoke(advancements, manager);
     }
 
     @Inject(method = "reloadResources", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastAll(Lnet/minecraft/network/protocol/Packet;)V"))

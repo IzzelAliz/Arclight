@@ -29,12 +29,12 @@ public abstract class ShulkerBoxBlockEntityMixin extends BaseContainerBlockEntit
 
     @Inject(method = "startOpen", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;blockEvent(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;II)V"))
     private void arclight$sound1(ContainerUser opener, CallbackInfo ci) {
-        if (opened) ci.cancel();
+        if (this.opened || this.arclight$virtual) ci.cancel();
     }
 
     @Inject(method = "stopOpen", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;blockEvent(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;II)V"))
     private void arclight$sound2(ContainerUser opener, CallbackInfo ci) {
-        if (opened) ci.cancel();
+        if (this.opened || this.arclight$virtual) ci.cancel();
     }
 
     @Override

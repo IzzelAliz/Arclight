@@ -14,7 +14,7 @@ public abstract class BreezeMixin {
     private void arclight$brainTarget(LivingEntity target, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity brainTarget = ((Breeze) (Object) this).getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
         if (brainTarget != null) {
-            cir.setReturnValue(target.is(brainTarget));
+            cir.setReturnValue(target == brainTarget);
         }
     }
 }

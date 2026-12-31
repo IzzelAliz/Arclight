@@ -3,7 +3,7 @@
 @@ -56,7 +56,7 @@
  
          PaperServerListPingEvent event = new PaperServerListPingEventImpl(server,
-                 new PaperLegacyStatusClient(address, protocolVersion, virtualHost), Byte.MAX_VALUE, null);
+                 new PaperLegacyStatusClient(address, protocolVersion, virtualHost), Byte.MAX_VALUE, null, null);
 -        server.server.getPluginManager().callEvent(event);
 +        ((io.izzel.arclight.common.bridge.core.server.MinecraftServerBridge) server).bridge$getServer().getPluginManager().callEvent(event);
  

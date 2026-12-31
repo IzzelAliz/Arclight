@@ -11,7 +11,9 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(DistanceManager.class)
 @LoadIfMod(modid = "moonrise", condition = LoadIfMod.ModCondition.ABSENT)
 public abstract class DistanceManagerQueuedUpdatesMixin {
-    @Decorate(method = "runAllUpdates", inject = true, at = @At(value = "INVOKE", target = "Ljava/util/Set;isEmpty()Z"))
+    @Decorate(method = "runAllUpdates(Lnet/minecraft/server/level/ChunkMap;)Z", inject = true,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/DistanceManager;updateChunkFutures(Lnet/minecraft/server/level/ChunkMap;)Z"),
+        require = 1, allow = 1)
     private void arclight$runQueuedUpdates(ChunkMap map) {
         ((DistanceManagerBridge) this).bridge$runQueuedUpdates(map);
     }

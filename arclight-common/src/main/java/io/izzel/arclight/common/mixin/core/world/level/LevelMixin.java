@@ -7,7 +7,6 @@ import io.izzel.arclight.common.mod.ArclightConstants;
 import io.izzel.arclight.common.mod.mixins.annotation.CreateConstructor;
 import io.izzel.arclight.common.mod.mixins.annotation.ShadowConstructor;
 import io.izzel.arclight.common.mod.mixins.annotation.TransformAccess;
-import io.izzel.arclight.common.mod.server.world.ArclightWorldConfig;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.common.mod.util.DistValidate;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -19,6 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -48,7 +48,6 @@ import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.generator.ChunkGenerator;
 import org.objectweb.asm.Opcodes;
-import org.spigotmc.SpigotWorldConfig;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.injection.At;
@@ -59,6 +58,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Mixin(Level.class)
@@ -109,7 +109,6 @@ public abstract class LevelMixin implements WorldBridge, io.izzel.arclight.commo
     protected org.bukkit.World.Environment environment;
     protected org.bukkit.generator.BiomeProvider biomeProvider;
 
-    public org.spigotmc.SpigotWorldConfig spigotConfig;
     @TransformAccess(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC)
     private static BlockPos lastPhysicsProblem; // Spigot
     public boolean preventPoiUpdated = false;
@@ -120,6 +119,7 @@ public abstract class LevelMixin implements WorldBridge, io.izzel.arclight.commo
 
     public Map<BlockPos, BlockEntity> capturedTileEntities = new HashMap<>();
 
+    @Unique private List<ItemEntity> arclight$placementDrops;
     @Unique private boolean arclight$isActual;
     @Unique private final io.izzel.arclight.common.mod.util.TreeCapture arclight$treeCapture = new io.izzel.arclight.common.mod.util.TreeCapture();
 
@@ -174,13 +174,13 @@ public abstract class LevelMixin implements WorldBridge, io.izzel.arclight.commo
     }
 
     @ShadowConstructor
-    public void arclight$constructor(WritableLevelData worldInfo, ResourceKey<Level> dimension, RegistryAccess registryAccess, final Holder<DimensionType> dimensionType, boolean isRemote, boolean isDebug, long seed, int maxNeighborUpdate) {
+    public void arclight$constructor(WritableLevelData worldInfo, ResourceKey<Level> dimension, RegistryAccess registryAccess, final Holder<DimensionType> dimensionType, boolean isRemote, int maxNeighborUpdate) {
         throw new RuntimeException();
     }
 
     @CreateConstructor
     public void arclight$constructor(WritableLevelData worldInfo, ResourceKey<Level> dimension, RegistryAccess registryAccess, final Holder<DimensionType> dimensionType, boolean isRemote, boolean isDebug, long seed, int maxNeighborUpdate, org.bukkit.generator.ChunkGenerator gen, org.bukkit.generator.BiomeProvider biomeProvider, org.bukkit.World.Environment env) {
-        arclight$constructor(worldInfo, dimension, registryAccess, dimensionType, isRemote, isDebug, seed, maxNeighborUpdate);
+        arclight$constructor(worldInfo, dimension, registryAccess, dimensionType, isRemote, maxNeighborUpdate);
         this.generator = gen;
         this.environment = env;
         this.biomeProvider = biomeProvider;
@@ -189,7 +189,7 @@ public abstract class LevelMixin implements WorldBridge, io.izzel.arclight.commo
     @SuppressWarnings({"DefaultAnnotationParam", "UnnecessaryUnsafe"})
     // InitAuther97: unsafe = true can't be removed because unsafe is default to false on Forge
     @Inject(method = "<init>", at = @At(value = "CTOR_HEAD", unsafe = true))
-    private void arclight$preInit(WritableLevelData writableLevelData, ResourceKey resourceKey, RegistryAccess registryAccess, Holder holder, boolean bl, boolean bl2, long l, int i, CallbackInfo ci) {
+    private void arclight$preInit(WritableLevelData writableLevelData, ResourceKey resourceKey, RegistryAccess registryAccess, Holder holder, boolean bl, int i, CallbackInfo ci) {
         this.arclight$isActual = DistValidate.isValid((LevelAccessor) (Object) this);
     }
 
@@ -206,6 +206,26 @@ public abstract class LevelMixin implements WorldBridge, io.izzel.arclight.commo
     @Override
     public Map<BlockPos, BlockEntity> bridge$getCapturedBlockEntity() {
         return this.capturedTileEntities;
+    }
+
+    @Override
+    public List<ItemEntity> bridge$swapPlacementDrops(List<ItemEntity> drops) {
+        List<ItemEntity> previous = this.arclight$placementDrops;
+        this.arclight$placementDrops = drops;
+        return previous;
+    }
+
+    @Override
+    public boolean bridge$capturePlacementDrop(ItemEntity drop) {
+        return this.arclight$placementDrops != null && Thread.currentThread() == this.arclight$getMainThread()
+            && this.arclight$placementDrops.add(drop);
+    }
+
+    @Override
+    public void bridge$commitPlacementDrops(List<ItemEntity> drops) {
+        if (!drops.isEmpty() && !this.arclight$treeCapture.deferDrops(drops)) {
+            drops.forEach(((Level) (Object) this)::addFreshEntity);
+        }
     }
 
     @Override
@@ -226,11 +246,8 @@ public abstract class LevelMixin implements WorldBridge, io.izzel.arclight.commo
     }
 
     @Override
-    public SpigotWorldConfig bridge$spigotConfig() {
-        if (spigotConfig == null) {
-            return ArclightWorldConfig.DEFAULT;
-        }
-        return this.spigotConfig;
+    public io.papermc.paper.configuration.WorldConfiguration bridge$paperConfig() {
+        return io.izzel.arclight.common.mod.server.ArclightServer.getPaperConfigurations().worldDefaults();
     }
 
     @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",

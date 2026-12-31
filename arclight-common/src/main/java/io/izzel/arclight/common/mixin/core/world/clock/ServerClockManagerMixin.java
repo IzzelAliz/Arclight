@@ -2,7 +2,6 @@ package io.izzel.arclight.common.mixin.core.world.clock;
 
 import io.izzel.arclight.common.bridge.core.world.clock.ServerClockOwnerBridge;
 import io.izzel.arclight.common.bridge.core.world.clock.ClockInstanceBridge;
-import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -10,7 +9,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.bukkit.Bukkit;
-import org.bukkit.event.world.TimeSkipEvent;
+import org.bukkit.event.world.ClockTimeSkipEvent;
 import java.util.function.Consumer;
 import java.util.HashMap;
 import java.util.Map;
@@ -71,8 +70,8 @@ public abstract class ServerClockManagerMixin implements ServerClockOwnerBridge 
         ServerLevel owner = (ServerLevel) ArclightCaptures.nightLevel;
         boolean sleep = owner != null && owner.dimensionType().defaultClock().map(clock::is).orElse(false);
         ArclightCaptures.nightProposal = sleep && ArclightCaptures.nightManager == manager && ArclightCaptures.nightClock == clock ? (before, proposed) -> {
-            TimeSkipEvent event = new TimeSkipEvent(((WorldBridge) owner).bridge$getWorld(),
-                TimeSkipEvent.SkipReason.NIGHT_SKIP, proposed - before);
+            var event = org.bukkit.craftbukkit.event.CraftEventFactory.createTimeSkipEvent(owner, clock,
+                ClockTimeSkipEvent.SkipReason.NIGHT_SKIP, proposed - before);
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 ArclightCaptures.nightCancelled = true;

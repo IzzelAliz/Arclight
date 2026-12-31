@@ -25,7 +25,7 @@ public abstract class ConnectionCloseEventMixin {
 
     @Shadow public SocketAddress address;
 
-    @ModifyExpressionValue(method = "handleDisconnection()V",
+    @ModifyExpressionValue(method = "handleDisconnection(Z)V",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;getPacketListener()Lnet/minecraft/network/PacketListener;"),
         require = 1, expect = 1, allow = 1)
     private PacketListener arclight$captureClosingListener(PacketListener listener,
@@ -36,7 +36,7 @@ public abstract class ConnectionCloseEventMixin {
         return listener;
     }
 
-    @Inject(method = "handleDisconnection()V", at = @At("RETURN"), order = 1100, require = 1)
+    @Inject(method = "handleDisconnection(Z)V", at = @At("RETURN"), order = 1100, require = 1)
     private void arclight$playerConnectionClosed(CallbackInfo ci,
                                                 @Share("arclight$closingListener") LocalRef<PacketListener> closingListener) {
         // Run after the existing normal-return queue cleanup. A thrown native

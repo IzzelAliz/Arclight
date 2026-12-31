@@ -1,0 +1,18 @@
+--- a/paper-server/src/main/java/io/papermc/paper/configuration/transformation/Transformations.java
++++ b/paper-server/src/main/java/io/papermc/paper/configuration/transformation/Transformations.java
+@@ -1,6 +1,5 @@
+ package io.papermc.paper.configuration.transformation;
+ 
+-import com.mojang.logging.LogUtils;
+ import io.papermc.paper.configuration.Configuration;
+ import io.papermc.paper.configuration.Configurations;
+ import java.util.ArrayList;
+@@ -19,7 +18,7 @@
+ import static org.spongepowered.configurate.NodePath.path;
+ 
+ public final class Transformations {
+-    private static final Logger LOGGER = LogUtils.getClassLogger();
++    private static final Logger LOGGER = org.slf4j.LoggerFactory.getLogger(Transformations.class.getSimpleName());
+ 
+     private Transformations() {
+     }

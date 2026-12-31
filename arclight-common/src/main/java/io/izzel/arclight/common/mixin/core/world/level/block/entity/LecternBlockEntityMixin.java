@@ -28,7 +28,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import javax.annotation.Nullable;
 
@@ -39,6 +41,14 @@ public abstract class LecternBlockEntityMixin extends BlockEntityMixin implement
     @Shadow @Final public Container bookAccess;
     @Shadow @Final private ContainerData dataAccess;
     // @formatter:on
+
+    @Inject(method = {"onBookItemRemove()V", "setPage(I)V"}, cancellable = true,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/LecternBlockEntity;getLevel()Lnet/minecraft/world/level/Level;"))
+    private void arclight$skipVirtualLecternUpdate(CallbackInfo ci) {
+        if (this.level == null || this.arclight$virtual) {
+            ci.cancel();
+        }
+    }
 
     @Redirect(method = "createCommandSourceStack", at = @At(value = "NEW", target = "(Lnet/minecraft/commands/CommandSource;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec2;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/permissions/PermissionSet;Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/commands/CommandSourceStack;"))
     private CommandSourceStack arclight$source(CommandSource source, Vec3 vec3d, Vec2 vec2f, ServerLevel world, PermissionSet permissionSet, MinecraftServer server, @Nullable Entity entity) {

@@ -34,13 +34,13 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 
 @Mixin(AbstractContainerMenu.class)
@@ -91,6 +91,27 @@ public abstract class AbstractContainerMenuMixin implements AbstractContainerMen
     @Override
     public void bridge$startOpen() {
         this.startOpen();
+    }
+
+    @Shadow @Final private static org.slf4j.Logger LOGGER;
+    @Unique private java.util.function.Predicate<? super org.bukkit.entity.HumanEntity> arclight$validator;
+
+    @Override
+    public void bridge$setValidator(java.util.function.Predicate<? super org.bukkit.entity.HumanEntity> validator) {
+        this.arclight$validator = validator;
+    }
+
+    @Override
+    public boolean bridge$validateMenu(Player player) {
+        if (this.arclight$validator == null) {
+            return true;
+        }
+        try {
+            return this.arclight$validator.test(player.getBukkitEntity());
+        } catch (Exception e) {
+            LOGGER.error("Exception testing validator of menu {} for player {}", this, player.getScoreboardName(), e);
+            return false;
+        }
     }
 
     public boolean checkReachable = true;
@@ -186,42 +207,35 @@ public abstract class AbstractContainerMenuMixin implements AbstractContainerMen
         }
     }
 
-    @Decorate(method = "doClick", at = @At(value = "INVOKE", ordinal = 0, target = "Ljava/util/Iterator;hasNext()Z"))
-    private boolean arclight$captureEnd(Iterator<Slot> iterator,
-                                        @Local(ordinal = 0) Player player,
-                                        @Local(ordinal = -1) ItemStack carried,
-                                        @Local(ordinal = -1) int count,
-                                        @Local(allocate = "draggedSlots") Map<Integer, ItemStack> draggedSlots) throws Throwable {
-        boolean hasNext = (boolean) DecorationOps.callsite().invoke(iterator);
-        if (!hasNext && draggedSlots != null) {
-            InventoryView view = this.getBukkitView();
-            org.bukkit.inventory.ItemStack newcursor = CraftItemStack.asCraftMirror(carried);
-            newcursor.setAmount(count);
-            Map<Integer, org.bukkit.inventory.ItemStack> eventmap = new HashMap<>();
-            for (Map.Entry<Integer, ItemStack> ditem : draggedSlots.entrySet()) {
-                eventmap.put(ditem.getKey(), CraftItemStack.asBukkitCopy(ditem.getValue()));
-            }
-            ItemStack oldCursor = this.getCarried();
-            this.setCarried(CraftItemStack.asNMSCopy(newcursor));
-            InventoryDragEvent event = new InventoryDragEvent(view, (newcursor.getType() != org.bukkit.Material.AIR ? newcursor : null), CraftItemStack.asBukkitCopy(oldCursor), this.quickcraftType == 1, eventmap);
-            Bukkit.getPluginManager().callEvent(event);
-            boolean needsUpdate = event.getResult() != Event.Result.DEFAULT;
-            if (event.getResult() != Event.Result.DENY) {
-                for (Map.Entry<Integer, ItemStack> dslot : draggedSlots.entrySet()) {
-                    view.setItem(dslot.getKey(), CraftItemStack.asBukkitCopy(dslot.getValue()));
-                }
-                if (this.getCarried() != null) {
-                    this.setCarried(CraftItemStack.asNMSCopy(event.getCursor()));
-                    needsUpdate = true;
-                }
-            } else {
-                this.setCarried(oldCursor);
-            }
-            if (needsUpdate && player instanceof ServerPlayer) {
-                this.sendAllDataToRemote();
-            }
+    @Decorate(method = "doClick", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;setCarried(Lnet/minecraft/world/item/ItemStack;)V"), require = 1, allow = 1)
+    private void arclight$captureEnd(AbstractContainerMenu menu, ItemStack carried,
+                                     @Local(ordinal = 0) Player player,
+                                     @Local(allocate = "draggedSlots") Map<Integer, ItemStack> draggedSlots) throws Throwable {
+        if (draggedSlots == null) {
+            DecorationOps.callsite().invoke(menu, carried);
+            return;
         }
-        return hasNext;
+        InventoryView view = this.getBukkitView();
+        org.bukkit.inventory.ItemStack newCursor = CraftItemStack.asCraftMirror(carried);
+        Map<Integer, org.bukkit.inventory.ItemStack> eventMap = new HashMap<>();
+        for (Map.Entry<Integer, ItemStack> entry : draggedSlots.entrySet()) {
+            eventMap.put(entry.getKey(), CraftItemStack.asBukkitCopy(entry.getValue()));
+        }
+        ItemStack oldCursor = this.getCarried();
+        this.setCarried(CraftItemStack.asNMSCopy(newCursor));
+        InventoryDragEvent event = new InventoryDragEvent(view, newCursor.getType() != org.bukkit.Material.AIR ? newCursor : null, CraftItemStack.asBukkitCopy(oldCursor), this.quickcraftType == 1, eventMap);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.getResult() != Event.Result.DENY) {
+            for (Map.Entry<Integer, ItemStack> dslot : draggedSlots.entrySet()) {
+                menu.getSlot(dslot.getKey()).setByPlayer(dslot.getValue());
+            }
+            this.setCarried(CraftItemStack.asNMSCopy(event.getCursor()));
+        } else {
+            this.setCarried(oldCursor);
+        }
+        if (player instanceof ServerPlayer) {
+            this.sendAllDataToRemote();
+        }
     }
 
     @Inject(method = "doClick", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/world/entity/player/Player;drop(Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/util/Prediction;)Lnet/minecraft/world/entity/item/ItemEntity;"),

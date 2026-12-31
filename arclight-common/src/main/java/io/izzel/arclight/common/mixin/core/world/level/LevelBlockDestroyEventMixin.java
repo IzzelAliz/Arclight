@@ -1,8 +1,10 @@
 package io.izzel.arclight.common.mixin.core.world.level;
 
 import com.destroystokyo.paper.event.block.BlockDestroyEvent;
+import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.bridge.core.world.level.block.BlockDestructionBridge;
 import io.izzel.arclight.common.mod.server.event.ArclightEventFactory.BlockDestruction;
+import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.common.mod.util.DistValidate;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
@@ -19,17 +21,31 @@ import net.minecraft.world.level.material.FluidState;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.block.data.CraftBlockData;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Level.class)
-public abstract class LevelBlockDestroyEventMixin {
+public abstract class LevelBlockDestroyEventMixin implements WorldBridge {
+
+    @Unique
+    private BlockPos arclight$destroySource;
+
+    @Override
+    public BlockPos bridge$swapDestroySource(BlockPos source) {
+        BlockPos previous = this.arclight$destroySource;
+        this.arclight$destroySource = source;
+        return previous;
+    }
 
     @Decorate(method = "destroyBlock(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/entity/Entity;I)Z", inject = true,
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getBlock()Lnet/minecraft/world/level/block/Block;"), require = 1, allow = 1)
     private void arclight$blockDestroy(BlockPos pos, boolean dropResources, Entity breaker, int updateLimit,
                                        @Local(ordinal = 0) BlockState state,
+                                       @Local(allocate = "arclightBlockDestroySource") BlockPos source,
                                        @Local(allocate = "arclightBlockDestroyEvent") BlockDestroyEvent event,
                                        @Local(allocate = "arclightBlockDestroyExperience") int experience) throws Throwable {
+        // Consume the source before BlockDestroyEvent; expose it only during this invocation's drops.
+        source = this.bridge$swapDestroySource(null);
         FluidState fluid = ((Level) (Object) this).getFluidState(pos);
         event = null;
         experience = 0;
@@ -46,7 +62,7 @@ public abstract class LevelBlockDestroyEventMixin {
                 experience = event.getExpToDrop();
             }
         }
-        DecorationOps.blackhole().invoke(dropResources, event, experience);
+        DecorationOps.blackhole().invoke(dropResources, source, event, experience);
     }
 
     @Decorate(method = "destroyBlock(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/entity/Entity;I)Z",
@@ -67,17 +83,19 @@ public abstract class LevelBlockDestroyEventMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;)V"), require = 1, allow = 1)
     private void arclight$blockDestroyDrops(BlockState state, Level level, BlockPos pos, BlockEntity blockEntity,
                                             Entity breaker, ItemStack tool,
+                                            @Local(allocate = "arclightBlockDestroySource") BlockPos source,
                                             @Local(allocate = "arclightBlockDestroyExperience") int experience) throws Throwable {
-        var previous = io.izzel.arclight.common.mod.util.ArclightCaptures.blockDestruction;
-        BlockDestruction context = level instanceof ServerLevel serverLevel && DistValidate.isValid(level)
-            ? BlockDestruction.blockDestroy(serverLevel, pos, experience) : null;
-        if (context != null) io.izzel.arclight.common.mod.util.ArclightCaptures.blockDestruction = context;
+        var previous = ArclightCaptures.blockDestruction;
+        boolean capture = level instanceof ServerLevel && DistValidate.isValid(level);
+        if (capture) {
+            ArclightCaptures.blockDestruction = source == null
+                ? BlockDestruction.blockDestroy((ServerLevel) level, pos, experience)
+                : BlockDestruction.blockBreak(level, pos, source);
+        }
         try {
             DecorationOps.callsite().invoke(state, level, pos, blockEntity, breaker, tool);
         } finally {
-            if (context != null) {
-                io.izzel.arclight.common.mod.util.ArclightCaptures.blockDestruction = previous;
-            }
+            if (capture) ArclightCaptures.blockDestruction = previous;
         }
     }
 }

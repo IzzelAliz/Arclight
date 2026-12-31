@@ -27,6 +27,13 @@ public abstract class AbstractHurtingProjectileMixin extends ProjectileMixin imp
         this.bridge$pushEntityRemoveCause(EntityRemoveEvent.Cause.DESPAWN);
     }
 
+    @Inject(method = "killFromHeight", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/projectile/hurtingprojectile/AbstractHurtingProjectile;discard()V"))
+    private void arclight$heightRemoval(CallbackInfo ci) {
+        if (!this.isRemoved()) {
+            this.bridge$pushEntityRemoveCause(EntityRemoveEvent.Cause.OUT_OF_WORLD);
+        }
+    }
+
     @Override
     public void bridge$setBukkitYield(float yield) {
         this.bukkitYield = yield;

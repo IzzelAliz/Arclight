@@ -12,7 +12,10 @@ public class Main_ServerShutdownThreadMixin {
 
     @Decorate(method = "run", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/dedicated/DedicatedServer;halt(Z)V"))
     private void arclight$shutdown(DedicatedServer instance, boolean b) throws Throwable {
-        AsyncCatcher.enabled = false;
-        DecorationOps.callsite().invoke(instance, instance.isRunning() && b);
+        boolean running = instance.isRunning();
+        if (running) {
+            AsyncCatcher.enabled = false;
+        }
+        DecorationOps.callsite().invoke(instance, running && b);
     }
 }

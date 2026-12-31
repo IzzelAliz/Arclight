@@ -23,7 +23,7 @@ public class SugarCaneBlockMixin {
     @ModifyExpressionValue(method = "randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V", at = @At(value="CONSTANT", args="intValue=15"), require = 1, expect = 1, allow = 1)
     private int arclight$growthDecision(int original, BlockState state, ServerLevel level, BlockPos pos, RandomSource random,
                                            @Local(index = 6) int age, @Share("caneModifier") LocalIntRef modifier) {
-        int value = ((WorldBridge) level).bridge$spigotConfig().caneModifier;
+        int value = ((WorldBridge) level).bridge$paperConfig().growthModifiers.cane;
         modifier.set(value);
         boolean grow = age >= original || (value != 100 && random.nextFloat() < value / 1600.0F);
         // Only lower the branch comparand: the AGE read/local/state remain untouched.

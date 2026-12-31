@@ -47,11 +47,11 @@ public abstract class FireworkRocketItemMixin {
     }
 
     @WrapOperation(method = "use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"), require = 1, allow = 1)
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;)V"), require = 1, allow = 1)
     private void arclight$deferBoostSound(Level level, Entity excluded, Entity source, SoundEvent soundEvent,
-                                         SoundSource soundSource, float volume, float pitch, Operation<Void> original,
+                                         SoundSource soundSource, Operation<Void> original,
                                          @Share("arclightBoostSound") LocalRef<Runnable> sound) {
-        sound.set(() -> original.call(level, excluded, source, soundEvent, soundSource, volume, pitch));
+        sound.set(() -> original.call(level, excluded, source, soundEvent, soundSource));
     }
 
     @WrapOperation(method = "use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",

@@ -12,7 +12,6 @@ import io.izzel.arclight.mixin.Local;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -34,9 +33,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BucketItem.class)
 public abstract class BucketItemMixin implements BucketItemBridge {
@@ -65,6 +62,29 @@ public abstract class BucketItemMixin implements BucketItemBridge {
             }
         }
         return (ItemStack) DecorationOps.callsite().invoke(pickup, entity, worldIn, pos, state);
+    }
+
+    @Override
+    public boolean arclight$allowBucketEmpty(@Nullable LivingEntity user, Level level, BlockPos pos, @Nullable ItemStack bucket) {
+        if (!(user instanceof ServerPlayer player) || bucket == null || !(LevelAccessorBridge.from(level) instanceof LevelAccessorBridge bridge)) {
+            return true;
+        }
+        InteractionHand hand = arclight$getHand();
+        var event = CraftEventFactory.callPlayerBucketEmptyEvent(bridge.bridge$getMinecraftWorld(), player, pos,
+            arclight$getClick(), arclight$getDirection(), bucket, hand == null ? InteractionHand.MAIN_HAND : hand);
+        if (event.isCancelled()) {
+            player.connection.send(new ClientboundBlockUpdatePacket(level, pos));
+            player.containerMenu.sendAllDataToRemote();
+            return false;
+        }
+        // An unchanged bucket keeps the native/modded remainder; explicit null means no item.
+        var remainder = event.getItemStack();
+        if (remainder == null) {
+            arclight$setCaptureItem(org.bukkit.inventory.ItemStack.empty());
+        } else if (!remainder.equals(org.bukkit.inventory.ItemStack.of(org.bukkit.Material.BUCKET))) {
+            arclight$setCaptureItem(remainder.clone());
+        }
+        return true;
     }
 
     @WrapMethod(method = "use")

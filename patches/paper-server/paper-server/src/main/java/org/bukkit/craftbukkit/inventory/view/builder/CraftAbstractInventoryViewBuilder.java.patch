@@ -1,27 +1,28 @@
-diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftAbstractInventoryViewBuilder.java b/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftAbstractInventoryViewBuilder.java
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftAbstractInventoryViewBuilder.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftAbstractInventoryViewBuilder.java
-@@ -2,6 +2,7 @@
+@@ -1,6 +1,7 @@
+ package org.bukkit.craftbukkit.inventory.view.builder;
  
  import com.google.common.base.Preconditions;
- import io.papermc.paper.adventure.PaperAdventure;
 +import io.izzel.arclight.common.mod.util.ArclightCaptures;
- import net.kyori.adventure.text.Component;
- import net.minecraft.server.level.ServerPlayer;
- import net.minecraft.world.inventory.AbstractContainerMenu;
-@@ -39,10 +40,15 @@
+ import io.papermc.paper.adventure.PaperAdventure;
+ import java.util.Objects;
+ import java.util.function.Predicate;
+@@ -61,11 +62,16 @@
          Preconditions.checkArgument(craftHuman.getHandle() instanceof ServerPlayer, "The given player must be an ServerPlayer");
          final ServerPlayer serverPlayer = (ServerPlayer) craftHuman.getHandle();
  
--        final AbstractContainerMenu container = buildContainer(serverPlayer);
+-        final AbstractContainerMenu container = this.buildContainer(serverPlayer);
 -        container.checkReachable = this.checkReachable;
--        container.setTitle(this.title != null ? PaperAdventure.asVanilla(this.title) : this.defaultTitle);
+-        container.validator = this.validator;
+-        container.setTitle(this.title != null ? PaperAdventure.asVanilla(this.title) : Objects.requireNonNullElse(this.defaultTitle, net.minecraft.network.chat.Component.empty()));
 -        return (V) container.getBukkitView();
 +        ArclightCaptures.captureContainerOwner(serverPlayer);
 +        try {
-+            final AbstractContainerMenu container = buildContainer(serverPlayer);
++            final AbstractContainerMenu container = this.buildContainer(serverPlayer);
 +            container.checkReachable = this.checkReachable;
-+            container.setTitle(this.title != null ? PaperAdventure.asVanilla(this.title) : this.defaultTitle);
++            container.bridge$setValidator(this.validator);
++            container.setTitle(this.title != null ? PaperAdventure.asVanilla(this.title) : Objects.requireNonNullElse(this.defaultTitle, net.minecraft.network.chat.Component.empty()));
 +            return (V) container.getBukkitView();
 +        } finally {
 +            ArclightCaptures.popContainerOwner(serverPlayer);

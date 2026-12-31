@@ -1,16 +1,41 @@
 diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/generator/CustomChunkGenerator.java b/paper-server/src/main/java/org/bukkit/craftbukkit/generator/CustomChunkGenerator.java
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/generator/CustomChunkGenerator.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/generator/CustomChunkGenerator.java
-@@ -272,7 +272,7 @@
+@@ -10,7 +10,6 @@
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Holder;
+ import net.minecraft.core.HolderGetter;
+-import net.minecraft.core.SectionPos;
+ import net.minecraft.resources.ResourceKey;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.WorldGenRegion;
+@@ -205,15 +204,8 @@
+             LevelChunkSection section = sections[sectionIndex];
+ 
+             // SPIGOT-6843: Copy biomes over to new section.
+-            // Not the most performant way, but has a small footprint and developer should move to the new api anyway
+             LevelChunkSection oldSection = protoSections[sectionIndex];
+-            for (int biomeX = 0; biomeX < SectionPos.SECTION_SIZE; biomeX++) {
+-                for (int biomeY = 0; biomeY < SectionPos.SECTION_SIZE; biomeY++) {
+-                    for (int biomeZ = 0; biomeZ < SectionPos.SECTION_SIZE; biomeZ++) {
+-                        section.setBiome(biomeX, biomeY, biomeZ, oldSection.getBiome(biomeX, biomeY, biomeZ));
+-                    }
+-                }
+-            }
++            section.fillBiome(oldSection::getBiome, 0, 0, 0);
+ 
+             protoSections[sectionIndex] = section;
+         }
+@@ -268,7 +260,7 @@
          final Set<Holder<net.minecraft.world.level.biome.Biome>> possibleBiomes
      ) {
          if (this.delegate instanceof NoiseBasedChunkGenerator noiseBasedChunkGenerator) {
--            return noiseBasedChunkGenerator.buildTerrain(chunk, blender, randomState, structureManager, biomeManager, carverBiomeRegion, possibleBiomes, this);
-+            return ((io.izzel.arclight.common.bridge.core.world.level.levelgen.NoiseBasedChunkGeneratorBridge) (Object) noiseBasedChunkGenerator).bridge$buildTerrain(chunk, blender, randomState, structureManager, biomeManager, carverBiomeRegion, possibleBiomes, this);
+-            return noiseBasedChunkGenerator.buildTerrain(chunk, blender, randomState, structureManager, carverBiomeRegion, possibleBiomes, this);
++            return ((io.izzel.arclight.common.bridge.core.world.level.levelgen.NoiseBasedChunkGeneratorBridge) (Object) noiseBasedChunkGenerator).bridge$buildTerrain(chunk, blender, randomState, structureManager, carverBiomeRegion, possibleBiomes, this);
          }
  
          CompletableFuture<ChunkAccess> future = null;
-@@ -287,7 +287,7 @@
+@@ -283,7 +275,7 @@
              return c;
          };
  
@@ -19,7 +44,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/generator/CustomC
      }
  
      public boolean shouldGenerateNoise(ChunkAccess chunk) {
-@@ -339,7 +339,7 @@
+@@ -319,7 +311,7 @@
          int z = chunk.getPos().z();
  
          random.setSeed(Mth.getSeed(x, "should-decoration".hashCode(), z) ^ level.getSeed());

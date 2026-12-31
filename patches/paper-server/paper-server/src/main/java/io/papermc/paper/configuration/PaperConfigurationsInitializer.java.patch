@@ -1,0 +1,18 @@
+--- a/paper-server/src/main/java/io/papermc/paper/configuration/PaperConfigurationsInitializer.java
++++ b/paper-server/src/main/java/io/papermc/paper/configuration/PaperConfigurationsInitializer.java
+@@ -1,6 +1,5 @@
+ package io.papermc.paper.configuration;
+ 
+-import com.mojang.logging.LogUtils;
+ import io.papermc.paper.configuration.mapping.LoadEarly;
+ import io.papermc.paper.configuration.transformation.global.LegacyBukkitConfig;
+ import io.papermc.paper.configuration.transformation.global.LegacyPaperConfig;
+@@ -33,7 +32,7 @@
+ 
+ public final class PaperConfigurationsInitializer {
+ 
+-    private static final Logger LOGGER = LogUtils.getClassLogger();
++    private static final Logger LOGGER = org.slf4j.LoggerFactory.getLogger(PaperConfigurationsInitializer.class.getSimpleName());
+ 
+     private static final String BACKUP_DIR ="legacy-backup";
+     private static final int LEGACY_MERGE_VERSION = 32;

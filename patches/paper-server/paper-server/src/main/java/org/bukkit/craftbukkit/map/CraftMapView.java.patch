@@ -1,0 +1,40 @@
+--- a/paper-server/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
++++ b/paper-server/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
+@@ -1,6 +1,5 @@
+ package org.bukkit.craftbukkit.map;
+ 
+-import io.papermc.paper.FeatureHooks;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.HashMap;
+@@ -97,7 +96,7 @@
+     }
+ 
+     private void markDirty() {
+-        FeatureHooks.markMapDirty(this.worldMap);
++        this.worldMap.setDirty();
+     }
+ 
+     // The default renderer allows unloading since it is added again when the map is read from disk, plugin renderers can opt in
+@@ -125,10 +124,6 @@
+             this.renderers.add(renderer);
+             this.canvases.put(renderer, new WeakHashMap<>());
+             renderer.initialize(this);
+-            if (this.worldMap.id != null) {
+-                // Plugin renderers can keep the map loaded, load it again in case it was just unloaded
+-                FeatureHooks.markMapUsed(this.worldMap);
+-            }
+         }
+     }
+ 
+@@ -144,10 +139,6 @@
+                 }
+             }
+             this.canvases.remove(renderer);
+-            if (this.worldMap.id != null) {
+-                // Changed renderers can keep the map loaded, load it again in case it was just unloaded
+-                FeatureHooks.markMapUsed(this.worldMap);
+-            }
+             return true;
+         } else {
+             return false;

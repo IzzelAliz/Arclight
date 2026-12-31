@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.izzel.arclight.common.mod.util.VillagerZapConversion;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ConversionParams;
 import net.minecraft.world.entity.EntityType;
@@ -12,7 +13,6 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.villager.Villager;
 import org.slf4j.Logger;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -25,7 +25,7 @@ public abstract class VillagerZapEventMixin {
             Operation<Void> original, @Share("arclightVillagerZapLog") LocalRef<Runnable> log) {
         // Paper logs only once the zap event has accepted the actual replacement.
         log.set(() -> {
-            if (SpigotConfig.logVillagerDeaths) {
+            if (GlobalConfiguration.get().logging.villagerDeaths) {
                 original.call(logger, message, villager, lightning);
             }
         });

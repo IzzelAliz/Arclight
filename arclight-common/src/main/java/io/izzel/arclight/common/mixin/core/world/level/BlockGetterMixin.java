@@ -11,6 +11,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import javax.annotation.Nullable;
 
@@ -22,6 +24,21 @@ public interface BlockGetterMixin extends BlockGetterBridge {
     @Shadow FluidState getFluidState(BlockPos pos);
     @Shadow @Nullable BlockHitResult clipWithInteractionOverride(Vec3 startVec, Vec3 endVec, BlockPos pos, VoxelShape shape, BlockState state);
     // @formatter:on
+
+    @ModifyVariable(method = "traverseBlocks", index = 31, require = 1, allow = 1, at = @At(value = "STORE", ordinal = 0))
+    private static double arclight$finiteDeltaX(double delta) {
+        return Math.min(delta, Double.MAX_VALUE);
+    }
+
+    @ModifyVariable(method = "traverseBlocks", index = 33, require = 1, allow = 1, at = @At(value = "STORE", ordinal = 0))
+    private static double arclight$finiteDeltaY(double delta) {
+        return Math.min(delta, Double.MAX_VALUE);
+    }
+
+    @ModifyVariable(method = "traverseBlocks", index = 35, require = 1, allow = 1, at = @At(value = "STORE", ordinal = 0))
+    private static double arclight$finiteDeltaZ(double delta) {
+        return Math.min(delta, Double.MAX_VALUE);
+    }
 
     default BlockHitResult clip(ClipContext context, BlockPos pos) {
         BlockState blockstate = this.getBlockState(pos);

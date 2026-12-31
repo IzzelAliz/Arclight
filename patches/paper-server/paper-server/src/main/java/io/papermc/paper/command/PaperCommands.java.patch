@@ -13,12 +13,14 @@
  
  import java.util.HashMap;
  import java.util.List;
-@@ -22,10 +24,11 @@
+@@ -24,12 +26,13 @@
      private static final Map<String, Command> COMMANDS = new HashMap<>();
  
      public static void registerCommands(final MinecraftServer server) {
 +        final CraftServer craftServer = ((MinecraftServerBridge) server).bridge$getServer();
          COMMANDS.put("paper", new PaperCommand("paper"));
+         COMMANDS.put("tps", new TicksPerSecondCommand("tps")); // from spigot
+         COMMANDS.put("restart", new RestartCommand("restart")); // from spigot
  
          COMMANDS.forEach((s, command) -> {
 -            server.server.getCommandMap().register(s, "Paper", command);

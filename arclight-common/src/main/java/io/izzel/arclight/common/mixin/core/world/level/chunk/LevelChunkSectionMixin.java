@@ -2,6 +2,7 @@ package io.izzel.arclight.common.mixin.core.world.level.chunk;
 
 import io.izzel.arclight.common.bridge.core.world.level.chunk.LevelChunkSectionBridge;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
@@ -24,7 +25,7 @@ public class LevelChunkSectionMixin implements LevelChunkSectionBridge {
     }
 
     public void setNoiseBiome(int x, int y, int z, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
-        this.bridge$setBiome(x, y, z, biome);
+        this.bridge$setBiome(QuartPos.toBlock(x), QuartPos.toBlock(y), QuartPos.toBlock(z), biome);
     }
 
 }

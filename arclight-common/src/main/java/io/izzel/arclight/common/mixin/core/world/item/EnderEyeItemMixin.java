@@ -24,14 +24,13 @@ public class EnderEyeItemMixin {
             DecorationOps.callsite().invoke(level, event, soundPos, data);
             return;
         }
+        double radius = ((WorldBridge) level).bridge$paperConfig().misc.soundRadius.endPortal;
         int viewDistance = ((WorldBridge) level).bridge$getServer().getViewDistance() * 16;
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             double deltaX = soundPos.getX() - player.getX();
             double deltaZ = soundPos.getZ() - player.getZ();
             double distanceSquared = deltaX * deltaX + deltaZ * deltaZ;
-            if (((WorldBridge) level).bridge$spigotConfig().endPortalSoundRadius > 0
-                && distanceSquared > ((WorldBridge) level).bridge$spigotConfig().endPortalSoundRadius
-                * ((WorldBridge) level).bridge$spigotConfig().endPortalSoundRadius) continue;
+            if (radius > 0 && distanceSquared > radius * radius) continue;
             if (distanceSquared > viewDistance * viewDistance) {
                 double deltaLength = Math.sqrt(distanceSquared);
                 double relativeX = player.getX() + (deltaX / deltaLength) * viewDistance;

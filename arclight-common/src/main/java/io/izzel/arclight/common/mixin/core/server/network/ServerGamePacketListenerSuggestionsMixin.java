@@ -14,11 +14,11 @@ import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
 import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -41,7 +41,7 @@ public abstract class ServerGamePacketListenerSuggestionsMixin {
 
     @Unique
     private static net.minecraft.util.TickThrottler arclight$createTabSpamThrottler() {
-        var configuration = io.papermc.paper.configuration.GlobalConfiguration.get();
+        var configuration = GlobalConfiguration.get();
         return new net.minecraft.util.TickThrottler(
             configuration.spamLimiter.tabSpamIncrement,
             configuration.spamLimiter.tabSpamLimit);
@@ -71,7 +71,7 @@ public abstract class ServerGamePacketListenerSuggestionsMixin {
             arclight$disconnectTabSpam(server, listener);
             return;
         }
-        if (SpigotConfig.tabComplete < 0) {
+        if (!GlobalConfiguration.get().commands.tabCompletion) {
             return;
         }
         int space = packet.command().indexOf(' ');
@@ -129,7 +129,7 @@ public abstract class ServerGamePacketListenerSuggestionsMixin {
         // Retain the native future and its completion thread. The original consumer
         // still caps and sends once, but only receives the listener's edited result.
         Consumer<Suggestions> eventConsumer = results -> {
-            if (!SpigotConfig.sendNamespaced && results.getRange().getStart() <= 1) {
+            if (!GlobalConfiguration.get().commands.sendNamespacedCommands && results.getRange().getStart() <= 1) {
                 var visible = new ArrayList<>(results.getList());
                 visible.removeIf(suggestion -> suggestion.getText().contains(":"));
                 results = new Suggestions(results.getRange(), visible);

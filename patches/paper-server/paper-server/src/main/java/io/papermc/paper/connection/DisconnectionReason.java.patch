@@ -1,0 +1,14 @@
+diff --git a/paper-server/src/main/java/io/papermc/paper/connection/DisconnectionReason.java b/paper-server/src/main/java/io/papermc/paper/connection/DisconnectionReason.java
+--- a/paper-server/src/main/java/io/papermc/paper/connection/DisconnectionReason.java
++++ b/paper-server/src/main/java/io/papermc/paper/connection/DisconnectionReason.java
+@@ -22,7 +22,9 @@
+     }
+ 
+     default DisconnectionDetails toDetails(final Component reason) {
+-        return new DisconnectionDetails(reason, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(this));
++        final DisconnectionDetails details = new DisconnectionDetails(reason);
++        ((io.izzel.arclight.common.bridge.core.network.DisconnectionDetailsBridge) (Object) details).bridge$setDisconnectionReason(this);
++        return details;
+     }
+ 
+     record GameEntry(PlayerKickEvent.Cause gameQuitEvent) implements DisconnectionReason {

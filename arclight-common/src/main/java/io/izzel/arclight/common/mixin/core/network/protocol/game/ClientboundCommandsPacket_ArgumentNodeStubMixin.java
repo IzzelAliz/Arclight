@@ -1,43 +1,51 @@
 package io.izzel.arclight.common.mixin.core.network.protocol.game;
 
-import com.mojang.brigadier.arguments.ArgumentType;
-import io.izzel.arclight.common.mod.server.ArclightServer;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import io.izzel.arclight.common.mod.util.VelocitySupport;
-import io.netty.buffer.Unpooled;
-import net.minecraft.commands.synchronization.ArgumentTypeInfo;
+import io.papermc.paper.configuration.GlobalConfiguration;
+import net.minecraft.commands.arguments.SerializableArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
-import org.spigotmc.SpigotConfig;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.VarInt;
+import net.minecraft.network.codec.StreamCodec;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(targets = "net.minecraft.network.protocol.game.ClientboundCommandsPacket$ArgumentNodeStub")
-public class ClientboundCommandsPacket_ArgumentNodeStubMixin {
+@Mixin(targets = {
+    "net.minecraft.network.protocol.game.ClientboundCommandsPacket$ArgumentNodeStubWithSuggestion",
+    "net.minecraft.network.protocol.game.ClientboundCommandsPacket$ArgumentNodeStubWithoutSuggestion"
+})
+public abstract class ClientboundCommandsPacket_ArgumentNodeStubMixin {
 
     private static final int ARCLIGHT_WRAP_INDEX = -256;
 
-    @Inject(method = "serializeCap(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/commands/synchronization/ArgumentTypeInfo;Lnet/minecraft/commands/synchronization/ArgumentTypeInfo$Template;)V",
-        cancellable = true, at = @At("HEAD"))
-    private static <A extends ArgumentType<?>, T extends ArgumentTypeInfo.Template<A>> void arclight$wrapArgument(FriendlyByteBuf buf, ArgumentTypeInfo<A, T> type, ArgumentTypeInfo.Template<A> node, CallbackInfo ci) {
-        if (!(SpigotConfig.bungee || VelocitySupport.isEnabled())) {
-            return;
-        }
-        var key = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getKey(type);
-        if ((key != null) && (key.getNamespace().equals("minecraft") || key.getNamespace().equals("brigadier"))) {
-            return;
-        }
-        ci.cancel();
-        buf.writeVarInt(ARCLIGHT_WRAP_INDEX);
-        var id = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getId(type);
-        if (id == -1) {
-            ArclightServer.LOGGER.debug("Command argument type {} is not registered", type);
-        }
-        buf.writeVarInt(id);
-        var payload = new FriendlyByteBuf(Unpooled.buffer());
-        type.serializeToNetwork((T) node, payload);
-        buf.writeVarInt(payload.readableBytes());
-        buf.writeBytes(payload);
+    @ModifyExpressionValue(method = "<clinit>", require = 1, allow = 1,
+        at = @At(value = "FIELD", target = "Lnet/minecraft/commands/arguments/SerializableArgumentTypes;STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec;"))
+    private static StreamCodec<RegistryFriendlyByteBuf, SerializableArgument<?>> arclight$wrapArgument(
+            StreamCodec<RegistryFriendlyByteBuf, SerializableArgument<?>> codec) {
+        return StreamCodec.of((buf, argument) -> {
+            if (!GlobalConfiguration.get().proxies.bungeeCord.enabled && !VelocitySupport.isEnabled()) {
+                codec.encode(buf, argument);
+                return;
+            }
+            var key = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getKey(argument.type());
+            if (key != null && (key.getNamespace().equals("minecraft") || key.getNamespace().equals("brigadier"))) {
+                codec.encode(buf, argument);
+                return;
+            }
+
+            // Encode once on the real connection buffer, including its negotiated registry ids.
+            int start = buf.writerIndex();
+            codec.encode(buf, argument);
+            var encoded = buf.slice(start, buf.writerIndex() - start);
+            int id = VarInt.read(encoded);
+            byte[] payload = new byte[encoded.readableBytes()];
+            encoded.readBytes(payload);
+            buf.writerIndex(start);
+            buf.writeVarInt(ARCLIGHT_WRAP_INDEX);
+            buf.writeVarInt(id);
+            buf.writeVarInt(payload.length);
+            buf.writeBytes(payload);
+        }, codec::decode);
     }
 }

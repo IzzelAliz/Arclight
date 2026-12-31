@@ -67,7 +67,7 @@ dependencies {
     forgeImplementation 'net.minecraftforge:bootstrap:2.1.8'
     forgeImplementation 'net.minecraftforge:bootstrap-api:2.1.8'
 
-    neoforgeImplementation 'net.neoforged.fancymodloader:loader:12.0.12'
+    neoforgeImplementation 'net.neoforged.fancymodloader:loader:13.0.5'
 
     fabricImplementation "net.fabricmc:fabric-loader:${libs.versions.fabric.loader.get()}"
 
@@ -81,6 +81,8 @@ dependencies {
     installerFabric(libs.fabric.api) { transitive = false }
     installerFabric(libs.terminalconsoleappender) { exclude group: 'org.apache.logging.log4j', module: 'log4j-core' }
     installer project(':arclight-paper-api')
+    installer(libs.pearl.console) { transitive = false }
+    installer(libs.pearl.log4j) { transitive = false }
     installer libs.configurate.yaml
     installer platform(libs.adventure.bom)
     installer libs.adventure.ansi

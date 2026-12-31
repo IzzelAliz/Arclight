@@ -94,15 +94,4 @@ public class StructureStartMixin implements StructureStartBridge {
             }
         }
     }
-
-    @Inject(method = "loadStaticStart", at = @At("RETURN"))
-    private static void arclight$readBukkitContainer(StructurePieceSerializationContext structurePieceSerializationContext, CompoundTag compoundTag, long l, CallbackInfoReturnable<StructureStart> cir) {
-        var structureStart = cir.getReturnValue();
-        if (structureStart != null) {
-            var nbt = compoundTag.get("StructureBukkitValues");
-            if (nbt instanceof CompoundTag tag) {
-                ((StructureStartBridge) (Object) structureStart).bridge$getPersistentDataContainer().putAll(tag);
-            }
-        }
-    }
 }

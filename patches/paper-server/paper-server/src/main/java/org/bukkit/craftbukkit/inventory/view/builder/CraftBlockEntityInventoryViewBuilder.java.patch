@@ -1,22 +1,22 @@
 diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftBlockEntityInventoryViewBuilder.java b/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftBlockEntityInventoryViewBuilder.java
-index 333f554ce155302d9fc62fe30e7f36784c48df86..f3bdf61d3795c6bf0674eea3ddb112305caf3efb 100644
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftBlockEntityInventoryViewBuilder.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/inventory/view/builder/CraftBlockEntityInventoryViewBuilder.java
-@@ -55,7 +55,7 @@ public class CraftBlockEntityInventoryViewBuilder<V extends InventoryView> exten
-             return buildFakeBlockEntity(player);
+@@ -47,7 +47,7 @@
+             return buildFakeBlockEntity(player, level, this.position);
          }
  
 -        final AbstractContainerMenu atBlock = container.createMenu(player.nextContainerCounter(), player.getInventory(), player);
 +        final AbstractContainerMenu atBlock = container.createMenu(((io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge) player).bridge$nextContainerCounter(), player.getInventory(), player);
          if (atBlock.getType() != super.handle) {
-             return buildFakeBlockEntity(player);
+             return buildFakeBlockEntity(player, level, this.position);
          }
-@@ -76,10 +76,10 @@ public class CraftBlockEntityInventoryViewBuilder<V extends InventoryView> exten
-         }
- 
-         if (!this.useFakeBlockEntity) { // gets around open noise for chest
--            return handle.create(player.nextContainerCounter(), player.getInventory());
-+            return handle.create(((io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge) player).bridge$nextContainerCounter(), player.getInventory());
+@@ -65,11 +65,11 @@
+         if (inventory instanceof final BlockEntity blockEntity) {
+             blockEntity.setLevel(level);
+             // marks this as "not in world" for gating general level broadcasts
+-            blockEntity.real = false;
++            ((io.izzel.arclight.common.bridge.core.world.level.block.entity.BlockEntityBridge) blockEntity).bridge$markVirtual();
+             super.defaultTitle = inventory.getDisplayName();
          }
  
 -        return inventory.createMenu(player.nextContainerCounter(), player.getInventory(), player);

@@ -1,100 +1,74 @@
 package io.izzel.arclight.common.mixin.core.world.level.block;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import org.spongepowered.asm.mixin.injection.At;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.sugar.Cancellable;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.izzel.arclight.common.mod.server.block.DispenserBlockHooks;
 import net.minecraft.core.dispenser.BlockSource;
-import net.minecraft.core.dispenser.DispenseItemBehavior;
-import net.minecraft.core.dispenser.SpawnEggItemBehavior;
+import net.minecraft.core.dispenser.DispenseBehavior.DispenseResult;
+import net.minecraft.core.dispenser.SpawnMobDispenseBehavior;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SpawnEggItem;
-import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.item.component.TypedEntityData;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.util.Vector;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(SpawnEggItemBehavior.class)
+@Mixin(SpawnMobDispenseBehavior.class)
 public abstract class SpawnEggItemBehaviorMixin {
 
-    // The parent dispenser flag is reset before dispense; this guard also handles nested plugin
-    // callbacks and is restored even when a listener or replacement behavior throws.
-    private static Boolean arclight$eventInProgress = false;
-
-    // Native execute catches Exception around EntityType.spawn. Wrap the method instead of
-    // decorating that invocation so listener/replacement exceptions escape like fixed CB;
-    // original.call still owns the complete native spawn, Neo hook, catch, shrink and game event.
-    // Changed NOOP/self keeps the refunded count while retaining native spawn/failure handling.
-    @WrapMethod(method = "execute")
-    private ItemStack arclight$dispenseEgg(BlockSource source, ItemStack dispensed, Operation<ItemStack> original) {
-        // Native returns unchanged before the spawn try when the egg has no entity type.
-        if (SpawnEggItem.getType(dispensed) == null) {
-            return original.call(source, dispensed);
+    // Resolve the event before the native spawn try/catch, not inside EntityType.spawn.
+    @ModifyExpressionValue(method = "execute(Lnet/minecraft/core/dispenser/BlockSource;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/core/dispenser/DispenseBehavior$DispenseResult;", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/component/TypedEntityData;getType(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/entity/EntityType;"))
+    private EntityType<?> arclight$selectMob(EntityType<?> type, BlockSource source, ItemStack dispensed,
+            @Share("arclight$spawnItem") LocalRef<ItemStack> selected, @Share("arclight$shrink") LocalBooleanRef shrink,
+            @Cancellable CallbackInfoReturnable<DispenseResult> cir) {
+        if (type == null) {
+            return null;
         }
-
-        ItemStack single = dispensed.split(1);
-        boolean refunded = false;
-        boolean cancel = false;
-        boolean preserveCount = false;
-        boolean nested = arclight$eventInProgress;
-        arclight$eventInProgress = true;
-        try {
-            CraftItemStack craftItem = CraftItemStack.asCraftMirror(single);
-            BlockDispenseEvent event = new BlockDispenseEvent(CraftBlock.at(source.level(), source.pos()), craftItem.clone(), new Vector(0, 0, 0));
-            if (!DispenserBlockHooks.isEventFired() && !nested) {
-                org.bukkit.Bukkit.getPluginManager().callEvent(event);
-            }
-            if (event.isCancelled()) {
-                dispensed.grow(1);
-                refunded = true;
-                cancel = true;
-            } else if (!event.getItem().equals(craftItem)) {
-                // CraftBukkit restores before converting the replacement and registry lookup.
-                // In particular, a nested behavior must see the original stack restored.
-                dispensed.grow(1);
-                refunded = true;
-                ItemStack eventStack = CraftItemStack.asNMSCopy(event.getItem());
-                DispenseItemBehavior behavior = ((DispenserBlock) source.state().getBlock())
-                    .getDispenseMethod(source.level(), eventStack);
-                if (behavior != DispenseItemBehavior.NOOP && behavior != (Object) this) {
-                    behavior.dispense(source, eventStack);
-                    cancel = true;
-                } else {
-                    preserveCount = true;
-                }
-            }
-        } finally {
-            try {
-                if (!refunded) {
-                    dispensed.grow(1);
-                }
-            } finally {
-                // A refund hook may throw; always restore the enclosing event guard.
-                arclight$eventInProgress = nested;
-            }
+        ItemStack single = dispensed.copyWithCount(1);
+        var original = CraftItemStack.asBukkitCopy(single);
+        var event = new BlockDispenseEvent(CraftBlock.at(source.level(), source.pos()), original.clone(), new Vector());
+        if (!event.callEvent()) {
+            cir.setReturnValue(DispenseResult.stoppingFailure());
+            return null;
         }
-        if (cancel) {
-            return dispensed;
+        if (event.getItem().equals(original)) {
+            selected.set(single);
+            shrink.set(true);
+            return type;
         }
-        // Keep native null-spawn, caught-failure and game-event behavior; suppress only shrink.
-        ItemStack previous = arclight$preservedStack;
-        arclight$preservedStack = preserveCount ? dispensed : null;
-        try {
-            return original.call(source, dispensed);
-        } finally {
-            arclight$preservedStack = previous;
+        ItemStack replacement = CraftItemStack.asNMSCopy(event.getItem());
+        if (DispenserBlockHooks.changedBehavior(source, dispensed, replacement)) {
+            cir.setReturnValue(DispenserBlockHooks.redispense(source, replacement));
+            return null;
         }
+        EntityType<?> replacementType = TypedEntityData.getType(replacement);
+        if (replacementType == null) {
+            cir.setReturnValue(DispenserBlockHooks.redispense(source, replacement.copy()));
+            return null;
+        }
+        selected.set(replacement);
+        return replacementType;
     }
 
-    private static ItemStack arclight$preservedStack;
+    @ModifyArg(method = "execute(Lnet/minecraft/core/dispenser/BlockSource;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/core/dispenser/DispenseBehavior$DispenseResult;", index = 1, require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/EntityType;spawn(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/EntitySpawnReason;ZZ)Lnet/minecraft/world/entity/Entity;"))
+    private ItemStack arclight$spawnItem(ItemStack original, @Share("arclight$spawnItem") LocalRef<ItemStack> selected) {
+        return selected.get();
+    }
 
-    @WrapOperation(method = "execute", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;shrink(I)V"), require = 1)
-    private void arclight$keepRefund(ItemStack stack, int amount, Operation<Void> original) {
-        if (arclight$preservedStack != stack) {
-            original.call(stack, amount);
-        }
+    @WrapWithCondition(method = "execute(Lnet/minecraft/core/dispenser/BlockSource;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/core/dispenser/DispenseBehavior$DispenseResult;", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;shrink(I)V"))
+    private boolean arclight$consumeEgg(ItemStack stack, int count, @Share("arclight$shrink") LocalBooleanRef shrink) {
+        return shrink.get();
     }
 }

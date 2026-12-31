@@ -42,18 +42,23 @@ public abstract class ChunkGeneratorMixin implements ChunkGeneratorBridge {
         this.addDecorations(level, chunkAccess, manager);
     }
 
-    @Decorate(method = "tryGenerateStructure", inject = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/StructureManager;setStartForStructure(Lnet/minecraft/world/level/levelgen/structure/Structure;Lnet/minecraft/world/level/levelgen/structure/StructureStart;Lnet/minecraft/world/level/chunk/StructureAccess;)V"))
-    private void arclight$structureSpawn(@Local(ordinal = -1) StructureManager manager, @Local(ordinal = -1) ChunkPos chunkPos, @Local(ordinal = -1) Structure structure, @Local(ordinal = -1) StructureStart structurestart) throws Throwable {
-        if (LevelAccessorBridge.from(manager.level) instanceof LevelAccessorBridge bridge) {
-            var box = structurestart.getBoundingBox();
-            var event = new org.bukkit.event.world.AsyncStructureSpawnEvent(bridge.bridge$getMinecraftWorld().bridge$getWorld(), CraftStructure.minecraftToBukkit(structure), new org.bukkit.util.BoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()), chunkPos.x(), chunkPos.z());
+    @Decorate(method = "lambda$createStructuresForSets$0", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/level/chunk/ChunkGenerator;fetchReferences(Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/structure/Structure;)I"), require = 1, allow = 1)
+    private int arclight$structureSpawn(StructureManager manager, ChunkAccess centerChunk, Structure structure,
+                                         @Local(ordinal = 0) StructureStart start) throws Throwable {
+        var bridge = LevelAccessorBridge.from(manager.level);
+        if (bridge != null) {
+            var box = start.getBoundingBox();
+            ChunkPos chunkPos = centerChunk.getPos();
+            var event = new org.bukkit.event.world.AsyncStructureSpawnEvent(bridge.bridge$getMinecraftWorld().bridge$getWorld(),
+                CraftStructure.minecraftToBukkit(structure), new org.bukkit.util.BoundingBox(box.minX(), box.minY(), box.minZ(),
+                box.maxX(), box.maxY(), box.maxZ()), chunkPos.x(), chunkPos.z());
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
-                DecorationOps.cancel().invoke(true);
-                return;
+                return (int) DecorationOps.cancel().invoke();
             }
         }
-        DecorationOps.blackhole().invoke();
+        return (int) DecorationOps.callsite().invoke(manager, centerChunk, structure);
     }
 
     @InvokeSpecial

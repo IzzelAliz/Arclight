@@ -9,11 +9,11 @@ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.authlib.properties.Property;
 import io.izzel.arclight.common.bridge.core.network.ConnectionBridge;
 import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginDisconnectPacket;
 import net.minecraft.server.network.ServerHandshakePacketListenerImpl;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -50,7 +50,7 @@ public abstract class ServerHandshakeEventMixin {
         SocketAddress remote = this.connection.address;
         String remoteHostname = remote instanceof InetSocketAddress socket
             ? socket.getHostString() : InetAddress.getLoopbackAddress().getHostAddress();
-        PlayerHandshakeEvent event = new PlayerHandshakeEvent(originalPacket.hostName(), remoteHostname, !SpigotConfig.bungee);
+        PlayerHandshakeEvent event = new PlayerHandshakeEvent(originalPacket.hostName(), remoteHostname, !GlobalConfiguration.get().proxies.bungeeCord.enabled);
         if (!event.callEvent()) {
             // Cancellation selects the existing forwarding path; it is not a login veto.
             return;

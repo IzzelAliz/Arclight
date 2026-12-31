@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.Shadow;
 @Mixin(Allay.class)
 public abstract class AllayMixin extends MobMixin implements AllayBridge {
 
-    @org.spongepowered.asm.mixin.injection.Inject(method = "aiStep", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/allay/Allay;heal(F)V"))
+    @org.spongepowered.asm.mixin.injection.Inject(method = "aiStep", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/allay/Allay;healNaturally(F)V"))
     private void arclight$localHealReason(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         this.bridge$pushHealReason(org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.REGEN);
     }

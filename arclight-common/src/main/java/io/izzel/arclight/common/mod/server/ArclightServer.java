@@ -20,9 +20,7 @@ import com.destroystokyo.paper.console.TerminalConsoleCommandSender;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.SimplePluginManager;
 import org.jetbrains.annotations.NotNull;
-import org.spigotmc.SpigotConfig;
 
-import java.io.File;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
@@ -86,6 +84,14 @@ public class ArclightServer {
     public static CraftServer createOrLoad(DedicatedServer console, PlayerList playerList) {
         if (server == null) {
             try {
+                paperConfigurations = io.papermc.paper.configuration.PaperConfigurationsInitializer.create(
+                    io.izzel.arclight.common.mod.util.ArclightCaptures.getBukkitOptions());
+                paperConfigurations.initializeGlobalConfiguration(console);
+                paperConfigurations.initializeWorldDefaultsConfiguration(console.registryAccess());
+            } catch (Exception exception) {
+                throw new IllegalStateException("Cannot initialize Paper configuration", exception);
+            }
+            try {
                 server = new CraftServer(console, playerList);
                 ((MinecraftServerBridge) console).bridge$setServer(server);
 
@@ -97,19 +103,8 @@ public class ArclightServer {
             try {
                 LOGGER.info("registry.begin");
                 BukkitRegistry.registerAll(console);
-                try {
-                    paperConfigurations = io.papermc.paper.configuration.PaperConfigurations.setup(
-                        java.nio.file.Path.of("paper.yml"),
-                        java.nio.file.Path.of(io.papermc.paper.configuration.PaperConfigurations.CONFIG_DIR),
-                        server.getWorldContainer().toPath(), new File("./spigot.yml"));
-                    org.spigotmc.SpigotConfig.init(new File("./spigot.yml"));
-                    paperConfigurations.initializeGlobalConfiguration(console.registryAccess());
-                    ((MinecraftServerBridge) console).bridge$setConsole(new TerminalConsoleCommandSender());
-                    paperConfigurations.initializeWorldDefaultsConfiguration(console.registryAccess());
-                } catch (Exception exception) {
-                    throw new IllegalStateException("Cannot initialize Paper configuration", exception);
-                }
-                org.spigotmc.SpigotConfig.registerCommands();
+                ((MinecraftServerBridge) console).bridge$setConsole(new TerminalConsoleCommandSender());
+                io.papermc.paper.command.PaperCommands.registerCommands(console);
             } catch (Throwable t) {
                 LOGGER.error("registry.error", t);
                 throw t;

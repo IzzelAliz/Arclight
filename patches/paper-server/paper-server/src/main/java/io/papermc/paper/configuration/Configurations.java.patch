@@ -1,5 +1,3 @@
-diff --git a/paper-server/src/main/java/io/papermc/paper/configuration/Configurations.java b/paper-server/src/main/java/io/papermc/paper/configuration/Configurations.java
-index b2c5e5cc2e798ac10c1c9cded65e1f8171a6cf98..54c21706b5a28d102539371ed9cb9ecbfaef3405 100644
 --- a/paper-server/src/main/java/io/papermc/paper/configuration/Configurations.java
 +++ b/paper-server/src/main/java/io/papermc/paper/configuration/Configurations.java
 @@ -1,7 +1,6 @@
@@ -10,7 +8,7 @@ index b2c5e5cc2e798ac10c1c9cded65e1f8171a6cf98..54c21706b5a28d102539371ed9cb9ecb
  import io.leangen.geantyref.TypeToken;
  import io.papermc.paper.configuration.constraint.Constraint;
  import io.papermc.paper.configuration.constraint.Constraints;
-@@ -33,7 +32,7 @@ import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
+@@ -40,7 +39,7 @@
  
  public abstract class Configurations<G, W> {
  
@@ -19,3 +17,33 @@ index b2c5e5cc2e798ac10c1c9cded65e1f8171a6cf98..54c21706b5a28d102539371ed9cb9ecb
      public static final Identifier WORLD_DEFAULTS_KEY = Identifier.fromNamespaceAndPath("configurations", "__world_defaults__");
      protected final Path globalFolder;
      protected final Class<G> globalConfigClass;
+@@ -48,6 +47,11 @@
+     protected final String globalConfigFileName;
+     protected final String defaultWorldConfigFileName;
+     protected final String worldConfigFileName;
++    private volatile W worldDefaults;
++
++    public W worldDefaults() {
++        return this.worldDefaults;
++    }
+ 
+     public Configurations(
+         final Path globalFolder,
+@@ -239,6 +243,7 @@
+         final W instance = node.require(this.worldConfigClass);
+         node.set(this.worldConfigClass, instance);
+         this.trySaveFileNode(loader, node, configFile.toString());
++        this.worldDefaults = instance;
+     }
+ 
+     private DefaultWorldLoader createDefaultWorldLoader(final boolean requireFile, final ContextMap contextMap, final Path configFile) {
+@@ -342,7 +347,8 @@
+     }
+ 
+     public Path getWorldConfigFile(ServerLevel level) {
+-        return level.getServer().storageSource.getDimensionPath(level.dimension()).resolve(this.worldConfigFileName);
++        return io.izzel.arclight.common.mod.server.world.BukkitWorldIdentity.getWorldFolder(
++            ((io.izzel.arclight.common.bridge.core.server.level.ServerLevelBridge) level).bridge$getConvertable(), level.dimension()).resolve(this.worldConfigFileName);
+     }
+ 
+     public static class ContextMap {

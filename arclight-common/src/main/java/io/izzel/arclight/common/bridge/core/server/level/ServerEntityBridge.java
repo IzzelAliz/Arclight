@@ -9,6 +9,8 @@ public interface ServerEntityBridge {
 
     void bridge$setTrackedPlayers(Set<ServerPlayerConnection> trackedPlayers);
 
+    void bridge$onTeleport();
+
     Entity bridge$getTrackingEntity();
 
     boolean bridge$syncPosition();

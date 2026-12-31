@@ -10,22 +10,21 @@ import net.minecraft.util.worldupdate.WorldUpgrader;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import java.util.Collections;
-import java.util.Set;
+import java.util.stream.Stream;
 
 @Mixin(WorldUpgrader.class)
 public abstract class WorldUpgraderMixin {
 
     @ModifyExpressionValue(
         method = "<init>",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/core/Registry;registryKeySet()Ljava/util/Set;"),
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/core/HolderLookup;listElementIds()Ljava/util/stream/Stream;"),
         require = 1, expect = 1, allow = 1
     )
-    private Set<ResourceKey<LevelStem>> arclight$restrictTypedDimensionEnumeration(
-        Set<ResourceKey<LevelStem>> registryDimensions,
+    private Stream<ResourceKey<LevelStem>> arclight$restrictTypedDimensionEnumeration(
+        Stream<ResourceKey<LevelStem>> registryDimensions,
         @Local(argsOnly = true) LevelStorageSource.LevelStorageAccess levelSource
     ) {
         final ResourceKey<LevelStem> typeKey = ((LevelStorageAccessBridge) (Object) levelSource).bridge$getTypeKey();
-        return typeKey == null ? registryDimensions : Collections.singleton(typeKey);
+        return typeKey == null ? registryDimensions : Stream.of(typeKey);
     }
 }

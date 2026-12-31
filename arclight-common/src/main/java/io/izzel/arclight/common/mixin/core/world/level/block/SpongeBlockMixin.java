@@ -6,10 +6,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.block.CraftBlockState;
 import org.bukkit.craftbukkit.util.BlockStateListPopulator;
@@ -22,6 +20,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import java.util.List;
 
 import static net.minecraft.world.level.block.Block.dropResources;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
 
 @Mixin(SpongeBlock.class)
 public class SpongeBlockMixin {
@@ -75,10 +74,6 @@ public class SpongeBlockMixin {
                             return TraversalNodeStatus.SKIP;
                         }
 
-                        // CraftBukkit start
-                        // TileEntity tileentity = iblockdata.hasBlockEntity() ? world.getBlockEntity(blockposition1) : null;
-
-                        // dropResources(iblockdata, world, blockposition1, tileentity);
                         blockList.setBlock(blockposition1, Blocks.AIR.defaultBlockState(), 3);
                         // CraftBukkit end
                     }
@@ -87,42 +82,33 @@ public class SpongeBlockMixin {
                 }
             }
         });
-        // CraftBukkit start
         List<CraftBlockState> blocks = blockList.getSnapshotBlocks();
-        if (!blocks.isEmpty()) {
-            final org.bukkit.block.Block bblock = CraftBlock.at(world, blockposition);
-
-            SpongeAbsorbEvent event = new SpongeAbsorbEvent(bblock, (List<org.bukkit.block.BlockState>) (List) blocks);
-            Bukkit.getPluginManager().callEvent(event);
-
-            if (event.isCancelled()) {
-                return false;
-            }
-
-            for (CraftBlockState block : blocks) {
-                BlockPos blockposition1 = block.getPosition();
-                BlockState iblockdata = world.getBlockState(blockposition1);
-                FluidState fluid = world.getFluidState(blockposition1);
-
-                if (fluid.is(FluidTags.WATER)) {
-                    if (iblockdata.getBlock() instanceof BucketPickup && !((BucketPickup) iblockdata.getBlock()).pickupBlock(null, world, blockposition1, iblockdata).isEmpty()) {
-                        // NOP
-                    } else if (iblockdata.getBlock() instanceof LiquidBlock) {
-                        // NOP
-                    } else if (iblockdata.is(Blocks.KELP) || iblockdata.is(Blocks.KELP_PLANT) || iblockdata.is(Blocks.SEAGRASS) || iblockdata.is(Blocks.TALL_SEAGRASS)) {
-                        BlockEntity tileentity = iblockdata.hasBlockEntity() ? world.getBlockEntity(blockposition1) : null;
-
-                        if (block.getHandle().isAir()) {
-                            dropResources(iblockdata, world, blockposition1, tileentity);
-                        }
-                    }
-                }
-                block.place(block.getFlags());
-            }
-
-            return true;
+        if (blocks.isEmpty() || !new SpongeAbsorbEvent(CraftBlock.at(world, blockposition), (List) blocks).callEvent()) {
+            return false;
         }
-        return false;
-        // CraftBukkit end
+        if (!world.getBlockState(blockposition).is((SpongeBlock) (Object) this)) {
+            return false;
+        }
+        for (CraftBlockState snapshot : blocks) {
+            BlockPos pos = snapshot.getPosition();
+            BlockState state = world.getBlockState(pos);
+            BlockState newState = snapshot.getHandle();
+            if (!state.getFluidState().is(FluidTags.WATER)) {
+                continue;
+            }
+            if (state.hasProperty(WATERLOGGED) || newState.hasProperty(WATERLOGGED)) {
+                if (newState.is(state.getBlock())) {
+                    world.setBlock(pos, state.setValue(WATERLOGGED, newState.getValue(WATERLOGGED)), snapshot.getFlags());
+                } else if (state.getBlock() instanceof BucketPickup pickup) {
+                    pickup.pickupBlock(null, world, pos, state);
+                }
+                continue;
+            }
+            if (newState.isAir() && !(state.getBlock() instanceof BucketPickup)) {
+                dropResources(state, world, pos);
+            }
+            snapshot.place(snapshot.getFlags());
+        }
+        return world.getBlockState(blockposition).is((SpongeBlock) (Object) this);
     }
 }

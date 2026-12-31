@@ -9,6 +9,7 @@ import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
 import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import io.papermc.paper.event.player.PlayerSignCommandPreprocessEvent;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -128,7 +129,7 @@ public abstract class SignBlockEntityMixin extends BlockEntityMixin implements S
                                                    @Local(ordinal = 0) SignTextSlot slot,
                                                    @Local(ordinal = 0) ClickEvent.RunCommand command) throws Throwable {
         String commandLine = command.command().startsWith("/") ? command.command() : "/" + command.command();
-        if (org.spigotmc.SpigotConfig.logCommands) {
+        if (GlobalConfiguration.get().logging.commandExecution) {
             LOGGER.info("{} issued server command: {}", player.getScoreboardName(), commandLine);
         }
         var event = new PlayerSignCommandPreprocessEvent(

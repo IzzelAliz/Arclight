@@ -24,7 +24,7 @@ public abstract class ItemMixin_NeoForge implements ItemBridge {
 
     @Override
     public int bridge$forge$onArrowLoose(ItemStack stack, Level level, Player player, int charge, boolean hasAmmo) {
-        return EventHooks.onArrowLoose(stack, level, player, charge, hasAmmo);
+        return EventHooks.onArrowLoose(stack, level, player, charge);
     }
 
     @Override

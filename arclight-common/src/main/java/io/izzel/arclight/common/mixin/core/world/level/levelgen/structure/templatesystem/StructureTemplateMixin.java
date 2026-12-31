@@ -45,7 +45,7 @@ public abstract class StructureTemplateMixin implements StructureTemplateBridge 
         }
     }
 
-    @Inject(method = "load", at = @At("RETURN"))
+    @Inject(method = "loadFrom(Lnet/minecraft/core/HolderGetter;Lnet/minecraft/nbt/CompoundTag;)V", at = @At("RETURN"), require = 1, allow = 1)
     private void arclight$loadPdc(HolderGetter<Block> reg, CompoundTag tag, CallbackInfo ci) {
         var base = tag.get("BukkitValues");
         if (base instanceof CompoundTag compoundTag) {

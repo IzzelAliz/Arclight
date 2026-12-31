@@ -28,9 +28,8 @@ public abstract class ReloadableServerResourcesMixin implements ReloadableServer
             Commands.CommandSelection commandSelection, List<Registry.PendingTags<?>> postponedTags,
             PermissionSet functionCompilationPermissions,
             List<DataComponentInitializers.PendingComponents<?>> newComponents, CallbackInfo ci) {
-        // A completed constructor is still only a reload candidate. Keep its lookup
-        // with the candidate, without publishing it through Paper's live registrar.
-        this.arclight$commandBuildContext = CommandBuildContext.simple(loadingContext.lookupWithUpdatedTags(), enabledFeatures);
+        // Publish the candidate context only when the reload is accepted.
+        this.arclight$commandBuildContext = CommandBuildContext.simple(enabledFeatures);
     }
 
     @Override

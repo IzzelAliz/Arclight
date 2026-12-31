@@ -1,6 +1,8 @@
 package io.izzel.arclight.common.mixin.core.server.level;
 
 import com.destroystokyo.paper.event.player.PlayerSetSpawnEvent;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.datafixers.util.Either;
 import io.izzel.arclight.common.bridge.core.entity.EntityBridge;
 import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
@@ -36,7 +38,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.stats.Stat;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
@@ -80,6 +81,7 @@ import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.CraftWorldBorder;
 import org.bukkit.craftbukkit.block.CraftBlock;
+import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.bukkit.craftbukkit.event.PortalEventResult;
@@ -350,6 +352,18 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements ServerPla
         }
     }
 
+    @WrapOperation(method = "tick()V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;stillValid(Lnet/minecraft/world/entity/player/Player;)Z"), require = 1, allow = 1)
+    private boolean arclight$validateTickMenu(AbstractContainerMenu menu, Player player, Operation<Boolean> original) {
+        return menu == this.inventoryMenu || (!this.isImmobile() && original.call(menu, player) && menu.bridge$validateMenu(player));
+    }
+
+    @WrapOperation(method = "doTick()V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;stillValid(Lnet/minecraft/world/entity/player/Player;)Z"), require = 1, allow = 1)
+    private boolean arclight$validateActiveMenu(AbstractContainerMenu menu, Player player, Operation<Boolean> original) {
+        return original.call(menu, player) && menu.bridge$validateMenu(player);
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void arclight$joining(CallbackInfo ci) {
         if (this.joining) {
@@ -508,10 +522,13 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements ServerPla
         DecorationOps.callsite().invoke(dimensionTransition);
     }
 
-    @Inject(method = "findRespawnAndUseSpawnBlock", at = @At(value = "RETURN", ordinal = 0),
-        slice = @Slice(from = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/AbstractBedBlock;findStandUpPosition(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/CollisionGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;F)Ljava/util/Optional;")))
-    private static void arclight$setBedSpawn(ServerLevel serverLevel, ServerPlayer.RespawnConfig respawnConfig, boolean bl, CallbackInfoReturnable<Optional<ServerPlayer.RespawnPosAngle>> cir) {
-        cir.getReturnValue().ifPresent(respawnPosAngle -> ((RespawnPosAngleBridge) (Object) respawnPosAngle).bridge$setBedSpawn(true));
+    // The first return is the anchor. Forge's next return also serves non-bed respawn providers.
+    @Inject(method = "findRespawnAndUseSpawnBlock", at = @At(value = "RETURN", ordinal = 1), require = 1, allow = 1)
+    private static void arclight$setBedSpawn(CallbackInfoReturnable<Optional<ServerPlayer.RespawnPosAngle>> cir,
+            @com.llamalad7.mixinextras.sugar.Local(ordinal = 0) net.minecraft.world.level.block.state.BlockState state) {
+        if (state.getBlock() instanceof net.minecraft.world.level.block.AbstractBedBlock) {
+            cir.getReturnValue().ifPresent(respawnPosAngle -> ((RespawnPosAngleBridge) (Object) respawnPosAngle).bridge$setBedSpawn(true));
+        }
     }
 
     @Inject(method = "findRespawnAndUseSpawnBlock", at = @At(value = "RETURN", ordinal = 0),
@@ -570,7 +587,8 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements ServerPla
             && this.level().getBlockEntity(player.portalProcess.getEntryPosition()) instanceof net.minecraft.world.level.block.entity.TheEndGatewayBlockEntity gateway) {
             tpEvent = new com.destroystokyo.paper.event.player.PlayerTeleportEndGatewayEvent(this.getBukkitEntity(), enter, exit.clone(), new org.bukkit.craftbukkit.block.CraftEndGateway(this.level().bridge$getWorld(), gateway, true));
         } else {
-            tpEvent = new PlayerTeleportEvent(this.getBukkitEntity(), enter, exit == null ? null : exit.clone(), ((DimensionTransitionBridge) (Object) dimensionTransition).bridge$getTeleportCause());
+            tpEvent = new PlayerTeleportEvent(this.getBukkitEntity(), enter, exit == null ? null : exit.clone(), ((DimensionTransitionBridge) (Object) dimensionTransition).bridge$getTeleportCause(),
+                CraftEntity.relativesToAPI(dimensionTransition.relatives()));
         }
         Bukkit.getServer().getPluginManager().callEvent(tpEvent);
         if (tpEvent.isCancelled() || tpEvent.getTo() == null) {
@@ -943,7 +961,7 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements ServerPla
         } else {
             this.pluginRainPosition -= (float) 0.01;
         }
-        this.pluginRainPosition = Mth.clamp(this.pluginRainPosition, 0.0f, 1.0f);
+        this.pluginRainPosition = Math.clamp(this.pluginRainPosition, 0.0f, 1.0f);
     }
 
     public void resetPlayerWeather() {
@@ -1163,34 +1181,100 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements ServerPla
         reset();
     }
 
-    @Inject(method = "checkMovementStatistics", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"))
-    private void arclight$exhauseCause1(double p_36379_, double p_36380_, double p_36381_, CallbackInfo ci) {
-        bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.SWIM);
+    @Decorate(method = "jumpFromGround()V", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustSprintJump(ServerPlayer player, float amount) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.jumpSprintExhaustion;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.JUMP_SPRINT);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
-    @Inject(method = "checkMovementStatistics", at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"))
-    private void arclight$exhauseCause2(double p_36379_, double p_36380_, double p_36381_, CallbackInfo ci) {
-        bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.WALK_UNDERWATER);
+    @Decorate(method = "jumpFromGround()V", at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustJump(ServerPlayer player, float amount) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.jumpWalkExhaustion;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.JUMP);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
-    @Inject(method = "checkMovementStatistics", at = @At(value = "INVOKE", ordinal = 2, target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"))
-    private void arclight$exhauseCause3(double p_36379_, double p_36380_, double p_36381_, CallbackInfo ci) {
-        bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.WALK_ON_WATER);
+    @Decorate(method = "checkMovementStatistics(DDD)V", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustSwim(ServerPlayer player, float amount, @Local(ordinal = 0) int distance) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.swimMultiplier * distance * 0.01F;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.SWIM);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
-    @Inject(method = "checkMovementStatistics", at = @At(value = "INVOKE", ordinal = 3, target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"))
-    private void arclight$exhauseCause4(double p_36379_, double p_36380_, double p_36381_, CallbackInfo ci) {
-        bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.SPRINT);
+    @Decorate(method = "checkMovementStatistics(DDD)V", at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustWalkUnderwater(ServerPlayer player, float amount, @Local(ordinal = 0) int distance) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.swimMultiplier * distance * 0.01F;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.WALK_UNDERWATER);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
-    @Inject(method = "checkMovementStatistics", at = @At(value = "INVOKE", ordinal = 4, target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"))
-    private void arclight$exhauseCause5(double p_36379_, double p_36380_, double p_36381_, CallbackInfo ci) {
-        bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.CROUCH);
+    @Decorate(method = "checkMovementStatistics(DDD)V", at = @At(value = "INVOKE", ordinal = 2,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustWalkOnWater(ServerPlayer player, float amount, @Local(ordinal = 0) int distance) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.swimMultiplier * distance * 0.01F;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.WALK_ON_WATER);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
-    @Inject(method = "checkMovementStatistics", at = @At(value = "INVOKE", ordinal = 5, target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"))
-    private void arclight$exhauseCause6(double p_36379_, double p_36380_, double p_36381_, CallbackInfo ci) {
-        bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.WALK);
+    @Decorate(method = "checkMovementStatistics(DDD)V", at = @At(value = "INVOKE", ordinal = 3,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustSprint(ServerPlayer player, float amount, @Local(ordinal = 0) int distance) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.sprintMultiplier * distance * 0.01F;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.SPRINT);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
+    }
+
+    @Decorate(method = "checkMovementStatistics(DDD)V", at = @At(value = "INVOKE", ordinal = 4,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustCrouch(ServerPlayer player, float amount, @Local(ordinal = 0) int distance) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.otherMultiplier * distance * 0.01F;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.CROUCH);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
+    }
+
+    @Decorate(method = "checkMovementStatistics(DDD)V", at = @At(value = "INVOKE", ordinal = 5,
+        target = "Lnet/minecraft/server/level/ServerPlayer;causeFoodExhaustion(F)V"), require = 1, allow = 1)
+    private void arclight$exhaustWalk(ServerPlayer player, float amount, @Local(ordinal = 0) int distance) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.otherMultiplier * distance * 0.01F;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.WALK);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
     @Inject(method = "restoreFrom", at = @At("HEAD"))
@@ -1243,11 +1327,6 @@ public abstract class ServerPlayerMixin extends PlayerMixin implements ServerPla
         current.addAll(effects);
         this.postEffectsDirty = true;
         return true;
-    }
-
-    @Decorate(method = "sendPostEffects()V", at = @At(value = "NEW", target = "net/minecraft/network/protocol/common/ClientboundPostEffectsPacket"))
-    private net.minecraft.network.protocol.common.ClientboundPostEffectsPacket arclight$postEffectsSnapshot(java.util.List<net.minecraft.resources.Identifier> effects) throws Throwable {
-        return (net.minecraft.network.protocol.common.ClientboundPostEffectsPacket) DecorationOps.callsite().invoke(java.util.List.copyOf(effects));
     }
 
     @Override

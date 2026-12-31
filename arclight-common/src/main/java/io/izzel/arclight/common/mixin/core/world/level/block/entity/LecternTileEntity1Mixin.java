@@ -31,7 +31,7 @@ public abstract class LecternTileEntity1Mixin implements IInventoryBridge, Conta
     public void setItem(int index, ItemStack stack) {
         if (index == 0) {
             outerThis.setBook(stack);
-            if (outerThis.getLevel() != null) {
+            if (outerThis.getLevel() != null && !((BlockEntityBridge) outerThis).bridge$isVirtual()) {
                 LecternBlock.resetBookState(null, outerThis.getLevel(), outerThis.getBlockPos(), outerThis.getBlockState(), outerThis.hasBook());
             }
         }

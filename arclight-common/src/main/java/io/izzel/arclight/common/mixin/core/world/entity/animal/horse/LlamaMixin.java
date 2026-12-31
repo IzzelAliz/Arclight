@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Llama.class)
 public abstract class LlamaMixin extends AbstractHorseMixin {
 
-    @WrapOperation(method = "handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/equine/Llama;heal(F)V"))
+    @WrapOperation(method = "handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/equine/Llama;healNaturally(F)V"))
     private void arclight$localHealReason(Llama receiver, float amount, Operation<Void> original) {
         LivingEntityBridge bridge = (LivingEntityBridge) receiver;
         EntityRegainHealthEvent.RegainReason previous = bridge.bridge$peekHealReason();

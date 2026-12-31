@@ -24,6 +24,7 @@ public interface PlayerListBridge {
     default void bridge$reloadAdvancementData() {
         var manager = ((net.minecraft.server.players.PlayerList) (Object) this).getServer().getAdvancements();
         for (ServerPlayer player : this.bridge$getPlayers()) {
+            player.getAdvancements().save();
             player.getAdvancements().reload(manager);
             player.getAdvancements().flushDirty(player, false);
         }

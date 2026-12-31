@@ -81,8 +81,8 @@ public abstract class ExperienceOrbMixin extends EntityMixin implements Experien
         arclight$lastPlayer = null;
     }
 
-    // The first three reads validate the previous target; the fourth gates attraction.
-    @Inject(method = "followNearbyPlayer", cancellable = true, at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/ExperienceOrb;followingPlayer:Lnet/minecraft/world/entity/player/Player;", opcode = Opcodes.GETFIELD, ordinal = 3))
+    // The first four reads validate the previous target; the fifth gates attraction.
+    @Inject(method = "followNearbyPlayer", cancellable = true, at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/ExperienceOrb;followingPlayer:Lnet/minecraft/world/entity/player/Player;", opcode = Opcodes.GETFIELD, ordinal = 4))
     private void arclight$targetPlayer(CallbackInfo ci) {
         if (this.followingPlayer != arclight$lastPlayer) {
             EntityTargetLivingEntityEvent event = CraftEventFactory.callEntityTargetLivingEvent((ExperienceOrb) (Object) this, this.followingPlayer, (this.followingPlayer != null) ? EntityTargetEvent.TargetReason.CLOSEST_PLAYER : EntityTargetEvent.TargetReason.FORGOT_TARGET);

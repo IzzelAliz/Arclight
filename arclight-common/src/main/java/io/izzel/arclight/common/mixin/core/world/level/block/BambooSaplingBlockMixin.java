@@ -18,7 +18,7 @@ public class BambooSaplingBlockMixin {
 
     @Redirect(method = "randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextInt(I)I"), require = 1, expect = 1, allow = 1)
     private int arclight$bambooGrowthChance(RandomSource receiver, int bound, BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        return receiver.nextFloat() < ((WorldBridge) level).bridge$spigotConfig().bambooModifier / (100.0f * 3) ? 0 : 1;
+        return receiver.nextFloat() < ((WorldBridge) level).bridge$paperConfig().growthModifiers.bamboo / (100.0f * 3) ? 0 : 1;
     }
 
     @Redirect(method = "growBamboo", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"))

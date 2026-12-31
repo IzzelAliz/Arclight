@@ -1,43 +1,23 @@
-diff --git a/paper-server/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java b/paper-server/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
-index 014f8488af19ba4c95365d6867784e76406c9165..ba6eb5b02af411f945d77fb5a1305187f20a6a08 100644
 --- a/paper-server/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
 +++ b/paper-server/src/main/java/io/papermc/paper/configuration/GlobalConfiguration.java
-@@ -210,7 +210,7 @@
-         public boolean saveEmptyScoreboardTeams = true;
-     }
- 
--    @SuppressWarnings("unused") // used in postProcess
-+    @SuppressWarnings("unused")
-     public ChunkSystem chunkSystem;
- 
-     public class ChunkSystem extends ConfigurationPart {
-@@ -218,11 +218,6 @@
-         public int ioThreads = -1;
+@@ -454,12 +454,6 @@
          public int workerThreads = -1;
- 
--        @PostProcess
--        private void postProcess() {
+         @Comment("Ticks a chunk stays loaded after a plugin loads it through `World#loadChunk`. Does not affect plugin chunk tickets.")
+         public int pluginLoadedChunkTimeout = 600;
+-
+-        @SideEffect
+-        private void apply() {
 -            ca.spottedleaf.moonrise.common.util.FMA.init();
 -            ca.spottedleaf.moonrise.common.util.MoonriseCommon.adjustWorkerThreads(this.workerThreads, this.ioThreads);
 -        }
      }
  
      public ItemValidation itemValidation;
-@@ -306,8 +301,7 @@
- 
-             @PostProcess
-             private void postProcess() {
--                //noinspection ConstantConditions
--                if (net.minecraft.server.MinecraftServer.getServer() == null) return; // In testing env, this will be null here
-+                if (!(org.bukkit.Bukkit.getServer() instanceof org.bukkit.craftbukkit.CraftServer)) return;
-                 int _chatExecutorMaxSize = (this.chatExecutorMaxSize <= 0) ? Integer.MAX_VALUE : this.chatExecutorMaxSize; // This is somewhat dumb, but, this is the default, do we cap this?;
-                 int _chatExecutorCoreSize = Math.max(this.chatExecutorCoreSize, 0);
- 
-@@ -315,7 +309,13 @@
+@@ -601,7 +595,13 @@
                      _chatExecutorMaxSize = _chatExecutorCoreSize;
                  }
  
--                java.util.concurrent.ThreadPoolExecutor executor = (java.util.concurrent.ThreadPoolExecutor) net.minecraft.server.MinecraftServer.getServer().chatExecutor;
+-                java.util.concurrent.ThreadPoolExecutor executor = (java.util.concurrent.ThreadPoolExecutor) server.chatExecutor;
 +                var chatExecutor = io.izzel.arclight.common.mod.server.ArclightServer.getChatExecutor();
 +                if (!(chatExecutor instanceof java.util.concurrent.ThreadPoolExecutor executor)) {
 +                    throw new IllegalStateException("Arclight chat executor is not a ThreadPoolExecutor");

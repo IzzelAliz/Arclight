@@ -1,13 +1,11 @@
 package io.izzel.arclight.common.mixin.core.world.level.block;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SculkBlock;
@@ -17,6 +15,9 @@ import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+
+import java.util.Optional;
+import java.util.function.Consumer;
 
 @Mixin(SculkBlock.class)
 public class SculkBlockMixin {
@@ -31,12 +32,9 @@ public class SculkBlockMixin {
         return accepted;
     }
 
-    @WrapOperation(method = "attemptUseCharge", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelAccessor;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"), require = 1, allow = 1)
-    private void arclight$spreadSound(LevelAccessor level, Entity entity, BlockPos pos, SoundEvent sound,
-                                      SoundSource source, float volume, float pitch, Operation<Void> original,
-                                      @Share("arclight$spreadAccepted") LocalBooleanRef spreadAccepted) {
-        if (spreadAccepted.get()) {
-            original.call(level, entity, pos, sound, source, volume, pitch);
-        }
+    @WrapWithCondition(method = "attemptUseCharge", at = @At(value = "INVOKE", target = "Ljava/util/Optional;ifPresent(Ljava/util/function/Consumer;)V", remap = false), require = 1, allow = 1)
+    private boolean arclight$spreadSound(Optional<Holder<SoundEvent>> sound, Consumer<Holder<SoundEvent>> playSound,
+                                         @Share("arclight$spreadAccepted") LocalBooleanRef spreadAccepted) {
+        return spreadAccepted.get();
     }
 }

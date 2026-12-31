@@ -1,16 +1,14 @@
-diff --git a/paper-server/src/main/java/io/papermc/paper/command/brigadier/ApiMirrorRootNode.java b/paper-server/src/main/java/io/papermc/paper/command/brigadier/ApiMirrorRootNode.java
-index 51cd385821a4099f92e4cfb0fb9b6988cd4fe72e..f943d744aa3a43747ef2a5ca79c213ab0e18a72d 100644
 --- a/paper-server/src/main/java/io/papermc/paper/command/brigadier/ApiMirrorRootNode.java
 +++ b/paper-server/src/main/java/io/papermc/paper/command/brigadier/ApiMirrorRootNode.java
-@@ -16,6 +16,7 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
+@@ -16,6 +16,7 @@
  import com.mojang.brigadier.tree.CommandNode;
  import com.mojang.brigadier.tree.LiteralCommandNode;
  import com.mojang.brigadier.tree.RootCommandNode;
 +import io.izzel.arclight.common.mod.compat.CommandNodeHooks;
+ import io.papermc.paper.command.brigadier.argument.SerializableArgumentMapper;
  import io.papermc.paper.command.brigadier.argument.CustomArgumentType;
  import io.papermc.paper.command.brigadier.argument.VanillaArgumentProviderImpl;
- import io.papermc.paper.command.brigadier.argument.WrappedArgumentCommandNode;
-@@ -85,8 +86,9 @@ public abstract class ApiMirrorRootNode extends RootCommandNode<CommandSourceSta
+@@ -85,8 +86,9 @@
          /*
          This node already has had an unwrapped node created, so we can assume that it's safe to reuse that cached copy.
           */
@@ -22,7 +20,7 @@ index 51cd385821a4099f92e4cfb0fb9b6988cd4fe72e..f943d744aa3a43747ef2a5ca79c213ab
          }
  
          // convert the pure brig node into one compatible with the nms dispatcher
-@@ -147,8 +149,8 @@ public abstract class ApiMirrorRootNode extends RootCommandNode<CommandSourceSta
+@@ -149,8 +151,8 @@
          }
  
          // Store unwrapped node before unwrapping children to avoid infinite recursion in cyclic redirects.
@@ -33,7 +31,7 @@ index 51cd385821a4099f92e4cfb0fb9b6988cd4fe72e..f943d744aa3a43747ef2a5ca79c213ab
  
          /*
          Add the children to the node, unwrapping each child in the process.
-@@ -181,8 +183,9 @@ public abstract class ApiMirrorRootNode extends RootCommandNode<CommandSourceSta
+@@ -183,8 +185,9 @@
          This was most likely created by API and has a wrapped variant,
          so we can return this safely.
           */
@@ -45,7 +43,7 @@ index 51cd385821a4099f92e4cfb0fb9b6988cd4fe72e..f943d744aa3a43747ef2a5ca79c213ab
          }
  
          /*
-@@ -191,7 +194,7 @@ public abstract class ApiMirrorRootNode extends RootCommandNode<CommandSourceSta
+@@ -193,7 +196,7 @@
          restrictive access.
           */
          CommandNode<CommandSourceStack> shadow = new ShadowBrigNode(unwrapped);
@@ -54,7 +52,7 @@ index 51cd385821a4099f92e4cfb0fb9b6988cd4fe72e..f943d744aa3a43747ef2a5ca79c213ab
          return shadow;
      }
  
-@@ -225,14 +228,12 @@ public abstract class ApiMirrorRootNode extends RootCommandNode<CommandSourceSta
+@@ -227,14 +230,12 @@
      }
  
      // These are needed for bukkit... we should NOT allow this

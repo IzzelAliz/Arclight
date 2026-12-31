@@ -6,8 +6,11 @@ import cpw.mods.modlauncher.ClassTransformer;
 import cpw.mods.modlauncher.TransformingClassLoader;
 import io.izzel.arclight.api.Unsafe;
 import io.izzel.arclight.common.mod.ArclightCommon;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLLoader;
+import net.minecraftforge.network.ForgePayload;
 import org.objectweb.asm.ClassReader;
 
 import java.lang.invoke.MethodHandle;
@@ -40,6 +43,11 @@ public class ForgeCommonImpl implements ArclightCommon.Api {
         } catch (Throwable e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Override
+    public CustomPacketPayload registerChannelsPayload(byte[] payload) {
+        return ForgePayload.create(Identifier.withDefaultNamespace("register"), buf -> buf.writeBytes(payload));
     }
 
     @Override

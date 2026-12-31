@@ -7,6 +7,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -20,11 +21,13 @@ import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.block.CapturedBlockState;
 import org.bukkit.entity.SpawnCategory;
 import org.bukkit.generator.ChunkGenerator;
-import org.spigotmc.SpigotWorldConfig;
 
+import java.util.List;
 import java.util.Map;
 
 public interface WorldBridge extends IWorldWriterBridge, LevelAccessorBridge {
+
+    BlockPos bridge$swapDestroySource(BlockPos source);
 
     int bridge$getWakeupInactiveAnimals();
     void bridge$setWakeupInactiveAnimals(int value);
@@ -62,8 +65,6 @@ public interface WorldBridge extends IWorldWriterBridge, LevelAccessorBridge {
 
     BlockEntity bridge$getTileEntity(BlockPos pos, boolean validate);
 
-    SpigotWorldConfig bridge$spigotConfig();
-
     io.papermc.paper.configuration.WorldConfiguration bridge$paperConfig();
 
     Object2LongOpenHashMap<SpawnCategory> bridge$ticksPerSpawnCategory();
@@ -95,6 +96,12 @@ public interface WorldBridge extends IWorldWriterBridge, LevelAccessorBridge {
     Map<BlockPos, CapturedBlockState> bridge$getCapturedBlockState();
 
     Map<BlockPos, BlockEntity> bridge$getCapturedBlockEntity();
+
+    List<ItemEntity> bridge$swapPlacementDrops(List<ItemEntity> drops);
+
+    boolean bridge$capturePlacementDrop(ItemEntity drop);
+
+    void bridge$commitPlacementDrops(List<ItemEntity> drops);
 
     default void bridge$platform$startCaptureBlockBreak() {}
 

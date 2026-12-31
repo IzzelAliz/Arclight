@@ -42,7 +42,6 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
-import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.PatrolSpawner;
@@ -360,9 +359,6 @@ public abstract class CraftServerMixin implements CraftServerBridge {
                         throw new RuntimeException("Unable to persist world generation settings for " + name, ex);
                     }
                 }
-                // Reopened saves own their generation options; a new creator seed must not
-                // change the biome source for already-generated neighboring chunks.
-                long j = BiomeManager.obfuscateSeed(options.seed());
                 List<CustomSpawner> list = new ArrayList<>(ImmutableList.of(new PhantomSpawner(), new PatrolSpawner(), new CatSpawner(), new VillageSiege()));
                 ResourceKey<net.minecraft.world.level.Level> worldKey = org.bukkit.craftbukkit.util.CraftNamespacedKey.toResourceKey(Registries.DIMENSION, creator.key());
                 UUID worldUid = BukkitWorldIdentity.getUUID(worldSession, worldKey);
@@ -387,7 +383,7 @@ public abstract class CraftServerMixin implements CraftServerBridge {
                 ServerLevel internal = null;
                 WorldCreationContext.begin(dataAndSettings.genSettings());
                 try {
-                    internal = new ServerLevel(this.console, this.console.executor, worldSession, levelData, worldKey, stem, levelData.isDebugWorld(), j, (List)(creator.environment() == World.Environment.NORMAL ? list : ImmutableList.of()), true);
+                    internal = new ServerLevel(this.console, this.console.executor, worldSession, levelData, worldKey, stem, (List)(creator.environment() == World.Environment.NORMAL ? list : ImmutableList.of()), true);
                     WorldCreationContext.attach(internal);
                     if (this.worlds.get(name.toLowerCase(Locale.ROOT)) != internal.bridge$getWorld()) {
                         return null; // duplicate UID/name was rejected in constructor; frame cleanup discards it

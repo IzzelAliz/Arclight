@@ -1,7 +1,22 @@
 diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftFishHook.java b/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftFishHook.java
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftFishHook.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftFishHook.java
-@@ -247,6 +247,12 @@
+@@ -120,12 +120,12 @@
+ 
+     @Override
+     public void setMaxFishHookDistance(final @Positive float maxDistance) {
+-        this.getHandle().maxFishHookDistance = requirePositive(maxDistance, "maxDistance");
++        this.getHandle().bridge$setMaxFishHookDistance(requirePositive(maxDistance, "maxDistance"));
+     }
+ 
+     @Override
+     public float getMaxFishHookDistance() {
+-        return this.getHandle().maxFishHookDistance;
++        return this.getHandle().bridge$getMaxFishHookDistance();
+     }
+ 
+     @Override
+@@ -257,6 +257,12 @@
          final ItemStack itemInHand = playerOwner.getItemInHand(hand);
          Preconditions.checkState(itemInHand.is(Items.FISHING_ROD), "Item in slot is not a FISHING_ROD");
  

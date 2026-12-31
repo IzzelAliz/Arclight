@@ -1,36 +1,56 @@
 package io.izzel.arclight.common.mixin.core.world.entity.monster;
 
+import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import io.izzel.arclight.common.bridge.core.world.entity.LivingEntityBridge;
 import io.izzel.arclight.common.bridge.core.world.entity.monster.ZombieVillagerBridge;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
-import net.minecraft.world.entity.ConversionParams;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ConversionParams;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.item.ItemStack;
 import org.bukkit.entity.ZombieVillager;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.UUID;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 @Mixin(net.minecraft.world.entity.monster.zombie.ZombieVillager.class)
 public abstract class ZombieVillagerMixin extends ZombieMixin implements ZombieVillagerBridge {
 
+    @Shadow @Final private static EntityDataAccessor<VillagerData> DATA_VILLAGER_DATA;
     @Shadow public abstract void startConverting(UUID player, int time);
     @Unique private boolean arclight$broadcastConversion = true;
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        // MC-302467: the client independently rolls the default profession omitted from spawn data.
+        if (((ServerPlayerBridge) player).bridge$getBukkitEntity().canSee(this.bridge$getBukkitEntity())) {
+            var data = SynchedEntityData.DataValue.create(DATA_VILLAGER_DATA, this.getEntityData().get(DATA_VILLAGER_DATA));
+            player.connection.send(new ClientboundSetEntityDataPacket(((Entity) (Object) this).getId(), List.of(data)));
+        }
+    }
 
     @Override
     public void bridge$startConverting(UUID player, int time, boolean broadcastEntityEvent) {

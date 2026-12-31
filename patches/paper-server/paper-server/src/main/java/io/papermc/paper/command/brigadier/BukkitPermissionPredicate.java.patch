@@ -1,0 +1,17 @@
+diff --git a/paper-server/src/main/java/io/papermc/paper/command/brigadier/BukkitPermissionPredicate.java b/paper-server/src/main/java/io/papermc/paper/command/brigadier/BukkitPermissionPredicate.java
+--- a/paper-server/src/main/java/io/papermc/paper/command/brigadier/BukkitPermissionPredicate.java
++++ b/paper-server/src/main/java/io/papermc/paper/command/brigadier/BukkitPermissionPredicate.java
+@@ -9,7 +9,12 @@
+ 
+     @Override
+     public boolean test(final PermissionSupplier permissionSupplier) {
+-        return permissionSupplier.hasBukkitPermission(permission);
++        if (permissionSupplier instanceof net.minecraft.commands.ServerPlayerSuggestionContext context
++            && context.entity() instanceof net.minecraft.server.level.ServerPlayer player) {
++            return ((io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge) player).bridge$getBukkitEntity().hasPermission(permission);
++        }
++        final var source = io.izzel.arclight.common.bridge.core.commands.CommandContextBridge.source(permissionSupplier);
++        return source != null && source.getBukkitSender().hasPermission(permission);
+     }
+ 
+     public <NewPermissionSupplier extends PermissionSetSupplier> BukkitPermissionPredicate<NewPermissionSupplier> cast() {

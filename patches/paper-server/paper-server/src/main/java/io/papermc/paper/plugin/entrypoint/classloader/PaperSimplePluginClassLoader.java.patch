@@ -1,5 +1,4 @@
 diff --git a/paper-server/src/main/java/io/papermc/paper/plugin/entrypoint/classloader/PaperSimplePluginClassLoader.java b/paper-server/src/main/java/io/papermc/paper/plugin/entrypoint/classloader/PaperSimplePluginClassLoader.java
-index d97f63347cda6ad398709dd584c9b623b01f1284..11a80fd690b4f771a28a26a9cc4d4b89e3b32c8a 100644
 --- a/paper-server/src/main/java/io/papermc/paper/plugin/entrypoint/classloader/PaperSimplePluginClassLoader.java
 +++ b/paper-server/src/main/java/io/papermc/paper/plugin/entrypoint/classloader/PaperSimplePluginClassLoader.java
 @@ -1,5 +1,9 @@
@@ -12,7 +11,7 @@ index d97f63347cda6ad398709dd584c9b623b01f1284..11a80fd690b4f771a28a26a9cc4d4b89
  import io.papermc.paper.plugin.configuration.PluginMeta;
  import io.papermc.paper.plugin.util.NamespaceChecker;
  import org.jetbrains.annotations.ApiStatus;
-@@ -21,7 +25,7 @@ import java.util.jar.Manifest;
+@@ -22,7 +26,7 @@
   * Represents a simple classloader used for paper plugin bootstrappers.
   */
  @ApiStatus.Internal
@@ -21,18 +20,20 @@ index d97f63347cda6ad398709dd584c9b623b01f1284..11a80fd690b4f771a28a26a9cc4d4b89
  
      static {
          ClassLoader.registerAsParallelCapable();
-@@ -32,6 +36,7 @@ public class PaperSimplePluginClassLoader extends URLClassLoader {
+@@ -33,6 +37,7 @@
      protected final Manifest jarManifest;
      protected final URL jarUrl;
      protected final JarFile jar;
 +    private ClassLoaderRemapper remapper;
  
      public PaperSimplePluginClassLoader(Path source, JarFile file, PluginMeta configuration, ClassLoader parentLoader) throws IOException {
-         super(source.getFileName().toString(), new URL[]{source.toUri().toURL()}, parentLoader);
-@@ -43,6 +48,19 @@ public class PaperSimplePluginClassLoader extends URLClassLoader {
+         this(source, file, configuration, parentLoader, List.of());
+@@ -46,6 +51,19 @@
+         this.jarUrl = source.toUri().toURL();
+         this.configuration = configuration;
          this.jar = file;
-     }
- 
++    }
++
 +    @Override
 +    public synchronized ClassLoaderRemapper getRemapper() {
 +        if (this.remapper == null) {
@@ -44,12 +45,10 @@ index d97f63347cda6ad398709dd584c9b623b01f1284..11a80fd690b4f771a28a26a9cc4d4b89
 +    @Override
 +    public ArclightRemapConfig getRemapConfig() {
 +        return ArclightRemapConfig.PLUGIN;
-+    }
-+
-     @Override
-     public URL getResource(String name) {
-         return this.findResource(name);
-@@ -80,7 +98,8 @@ public class PaperSimplePluginClassLoader extends URLClassLoader {
+     }
+ 
+     private static URL[] classpathUrls(Path source, List<Path> pluginClasspath) throws IOException {
+@@ -95,7 +113,8 @@
              throw new ClassNotFoundException(name, ex);
          }
  

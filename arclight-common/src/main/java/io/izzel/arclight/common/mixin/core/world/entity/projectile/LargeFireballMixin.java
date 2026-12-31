@@ -1,5 +1,6 @@
 package io.izzel.arclight.common.mixin.core.world.entity.projectile;
 
+import io.izzel.arclight.api.ArclightPlatform;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import net.minecraft.world.level.storage.ValueInput;
@@ -15,12 +16,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LargeFireball.class)
 public abstract class LargeFireballMixin extends AbstractHurtingProjectileMixin {
+
+    @Shadow private int explosionPower;
 
     @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V", at = @At("RETURN"))
     private void arclight$init(EntityType<? extends LargeFireball> p_i50163_1_, Level worldIn, CallbackInfo ci) {
@@ -29,6 +33,7 @@ public abstract class LargeFireballMixin extends AbstractHurtingProjectileMixin 
 
     @Inject(method = "<init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/phys/Vec3;I)V", at = @At("RETURN"))
     private void arclight$init(Level level, LivingEntity livingEntity, Vec3 vec3, int i, CallbackInfo ci) {
+        this.bukkitYield = this.explosionPower;
         this.isIncendiary = level instanceof net.minecraft.server.level.ServerLevel serverLevel ? serverLevel.getGameRules().get(GameRules.MOB_GRIEFING) : false;
     }
 
@@ -37,23 +42,23 @@ public abstract class LargeFireballMixin extends AbstractHurtingProjectileMixin 
         this.bridge$pushEntityRemoveCause(EntityRemoveEvent.Cause.HIT);
     }
 
-    @Decorate(method = "onHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;explode(Lnet/minecraft/world/entity/Entity;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;)V"))
+    @Decorate(method = "explode(Lnet/minecraft/server/level/ServerLevel;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;explode(Lnet/minecraft/world/entity/Entity;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;)V"))
     private void arclight$explodePrime(Level world, Entity entityIn, double xIn, double yIn, double zIn, float explosionRadius, boolean causesFire, Level.ExplosionInteraction interaction) throws Throwable {
         ExplosionPrimeEvent event = new ExplosionPrimeEvent((org.bukkit.entity.Explosive) this.getBukkitEntity());
-        event.setRadius(explosionRadius);
-        event.setFire(causesFire);
+        // Forge and NeoForge have already resolved the owner's griefing hook.
+        var platform = ArclightPlatform.current();
+        if (platform == ArclightPlatform.FORGE || platform == ArclightPlatform.NEOFORGE) {
+            event.setFire(causesFire);
+        }
         Bukkit.getPluginManager().callEvent(event);
 
         if (!event.isCancelled()) {
             DecorationOps.callsite().invoke(world, entityIn, xIn, yIn, zIn, event.getRadius(), event.getFire(), interaction);
-            return;
-        } else {
-            return;
         }
     }
 
-    @Inject(method = "readAdditionalSaveData", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/ValueInput;getByteOr(Ljava/lang/String;B)B"))
+    @Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
     private void arclight$setYield(ValueInput input, CallbackInfo ci) {
-        this.bukkitYield = input.getIntOr("ExplosionPower", (int) this.bukkitYield);
+        this.bukkitYield = this.explosionPower;
     }
 }

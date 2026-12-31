@@ -15,7 +15,6 @@ import io.izzel.arclight.mixin.DecorationOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
-import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +26,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.entity.CraftHumanEntity;
 import org.bukkit.craftbukkit.inventory.CraftInventory;
-import org.bukkit.craftbukkit.inventory.CraftInventoryDoubleChest;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Item;
@@ -63,8 +61,8 @@ public abstract class HopperBlockEntityMixin extends BaseContainerBlockEntityMix
     @Redirect(method = "pushItemsTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/HopperBlockEntity;tryMoveItems(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/HopperBlockEntity;Ljava/util/function/BooleanSupplier;)Z"))
     private static boolean arclight$hopperCheck(Level level, BlockPos pos, BlockState state, HopperBlockEntity hopper, BooleanSupplier flag) {
         var result = tryMoveItems(level, pos, state, hopper, flag);
-        if (!result && DistValidate.isValid(level) && ((WorldBridge) level).bridge$spigotConfig().hopperCheck > 1) {
-            hopper.setCooldown(((WorldBridge) level).bridge$spigotConfig().hopperCheck);
+        if (!result && DistValidate.isValid(level) && ((WorldBridge) level).bridge$paperConfig().tickRates.hopperCheck > 1) {
+            hopper.setCooldown(((WorldBridge) level).bridge$paperConfig().tickRates.hopperCheck);
         }
         return result;
     }
@@ -104,15 +102,9 @@ public abstract class HopperBlockEntityMixin extends BaseContainerBlockEntityMix
             return 0L;
         }
         var event = new io.papermc.paper.event.inventory.PaperPrepareHopperTransferEvent(
-            arclight$transferInventory(source), arclight$transferInventory(destination), didSourceInitiate);
+            IInventoryBridge.getTransferInventory(source), IInventoryBridge.getTransferInventory(destination), didSourceInitiate);
         event.callEvent();
         return event.getDisallowedSlots();
-    }
-
-    private static Inventory arclight$transferInventory(Container container) {
-        return container instanceof CompoundContainer compoundContainer
-            ? new CraftInventoryDoubleChest(compoundContainer)
-            : ((IInventoryBridge) container).getOwnerInventory();
     }
 
     // Somehow this works for Forge again.
@@ -124,19 +116,11 @@ public abstract class HopperBlockEntityMixin extends BaseContainerBlockEntityMix
         if (entity != null) {
             CraftItemStack original = CraftItemStack.asCraftMirror(stack);
 
-            Inventory destinationInventory;
-            // Have to special case large chests as they work oddly
-            if (destination instanceof CompoundContainer) {
-                destinationInventory = new CraftInventoryDoubleChest(((CompoundContainer) destination));
-            } else {
-                // Arclight: Owner nullity check already done inside getOwnerInventory
-                destinationInventory = ((IInventoryBridge) destination).getOwnerInventory();
-            }
-
-            InventoryMoveItemEvent event = new InventoryMoveItemEvent(((IInventoryBridge) source).getOwnerInventory(), original.clone(), destinationInventory, true);
+            InventoryMoveItemEvent event = new InventoryMoveItemEvent(
+                IInventoryBridge.getTransferInventory(source), original.clone(), IInventoryBridge.getTransferInventory(destination), true);
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
-                entity.setCooldown(((WorldBridge) entity.getLevel()).bridge$spigotConfig().hopperTransfer); // Delay hopper checks
+                entity.setCooldown(((WorldBridge) entity.getLevel()).bridge$paperConfig().tickRates.hopperTransfer); // Delay hopper checks
                 // Arclight: we can return stack directly so we use vanilla revert logic and eventually return false if none is transferred
                 // Arclight: but CraftBukkit makes it delayed directly, don't know why, so have to catch the index to revert change?
                 return stack;
@@ -152,20 +136,12 @@ public abstract class HopperBlockEntityMixin extends BaseContainerBlockEntityMix
         if (entity != null) {
             CraftItemStack original = CraftItemStack.asCraftMirror(stack);
 
-            Inventory sourceInventory;
-            // Have to special case large chests as they work oddly
-            if (source instanceof CompoundContainer) {
-                sourceInventory = new CraftInventoryDoubleChest(((CompoundContainer) source));
-            } else {
-                // Arclight: Owner nullity check already done inside getOwnerInventory
-                sourceInventory = ((IInventoryBridge) source).getOwnerInventory();
-            }
-
-            InventoryMoveItemEvent event = new InventoryMoveItemEvent(sourceInventory, original.clone(), ((IInventoryBridge) destination).getOwnerInventory(), false);
+            InventoryMoveItemEvent event = new InventoryMoveItemEvent(
+                IInventoryBridge.getTransferInventory(source), original.clone(), IInventoryBridge.getTransferInventory(destination), false);
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 // inv.setItem(index, origin);
-                entity.setCooldown(((WorldBridge) entity.getLevel()).bridge$spigotConfig().hopperTransfer); // Delay hopper checks
+                entity.setCooldown(((WorldBridge) entity.getLevel()).bridge$paperConfig().tickRates.hopperTransfer); // Delay hopper checks
                 // Arclight: we can return stack directly so we use vanilla revert logic and eventually return false if none is transferred
                 // Arclight: but CraftBukkit makes it delayed directly, don't know why, so have to catch the index to revert change?
                 return stack;

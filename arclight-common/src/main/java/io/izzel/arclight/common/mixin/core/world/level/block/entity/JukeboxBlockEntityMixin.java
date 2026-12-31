@@ -1,7 +1,10 @@
 package io.izzel.arclight.common.mixin.core.world.level.block.entity;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import io.izzel.arclight.common.bridge.core.world.IInventoryBridge;
 import io.izzel.arclight.common.mod.util.DistValidate;
+import io.izzel.arclight.mixin.Decorate;
+import io.izzel.arclight.mixin.DecorationOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -12,16 +15,22 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.entity.CraftHumanEntity;
+import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.bukkit.entity.HumanEntity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.function.IntConsumer;
 
 @Mixin(JukeboxBlockEntity.class)
 public abstract class JukeboxBlockEntityMixin extends BlockEntityMixin implements IInventoryBridge, Container, io.izzel.arclight.common.bridge.core.world.level.block.entity.JukeboxBlockEntityBridge {
@@ -31,6 +40,29 @@ public abstract class JukeboxBlockEntityMixin extends BlockEntityMixin implement
     @Shadow @Final private JukeboxSongPlayer jukeboxSongPlayer;
     @Shadow public abstract void setSongItemWithoutPlaying(ItemStack arg);
     // @formatter:on
+
+    @Unique private Runnable arclight$playlistFallback;
+
+    @Decorate(method = "tryToAdvancePlaylist", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Ljava/util/OptionalInt;ifPresentOrElse(Ljava/util/function/IntConsumer;Ljava/lang/Runnable;)V"))
+    private void arclight$advancePlaylist(OptionalInt position, IntConsumer advance, Runnable otherwise) throws Throwable {
+        Runnable previous = this.arclight$playlistFallback;
+        this.arclight$playlistFallback = otherwise;
+        try {
+            DecorationOps.callsite().invoke(position, advance, otherwise);
+        } finally {
+            this.arclight$playlistFallback = previous;
+        }
+    }
+
+    @Inject(method = "advancePlaylist", cancellable = true, require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/JukeboxBlockEntity;getTheItem()Lnet/minecraft/world/item/ItemStack;"))
+    private void arclight$playlistEvent(Container playlist, int slot, CallbackInfo ci, @Local ItemStack recordItem) {
+        if (!CraftEventFactory.callJukeboxPlaylistAdvanceEvent((JukeboxBlockEntity) (Object) this, playlist, slot, recordItem)) {
+            if (this.arclight$playlistFallback != null) this.arclight$playlistFallback.run();
+            ci.cancel();
+        }
+    }
 
     public List<HumanEntity> transaction = new ArrayList<>();
     private int maxStack = MAX_STACK;

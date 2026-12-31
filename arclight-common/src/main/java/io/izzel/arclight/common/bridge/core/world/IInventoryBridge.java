@@ -1,12 +1,15 @@
 package io.izzel.arclight.common.bridge.core.world;
 
+import io.izzel.arclight.common.bridge.core.world.level.block.entity.BlockEntityBridge;
 import io.izzel.arclight.common.mod.util.WrappedContents;
+import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.entity.CraftHumanEntity;
 import org.bukkit.craftbukkit.inventory.CraftInventory;
+import org.bukkit.craftbukkit.inventory.CraftInventoryDoubleChest;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -40,6 +43,17 @@ public interface IInventoryBridge {
     }
 
     default void setCurrentRecipe(RecipeHolder<?> recipe) {
+    }
+
+    static Inventory getTransferInventory(Container container) {
+        if (container instanceof CompoundContainer compound) {
+            return new CraftInventoryDoubleChest(compound);
+        }
+        if (container instanceof BlockEntityBridge blockEntity) {
+            InventoryHolder owner = blockEntity.bridge$getOwner(false);
+            return owner != null ? owner.getInventory() : new CraftInventory(container);
+        }
+        return ((IInventoryBridge) container).getOwnerInventory();
     }
 
     default Inventory getOwnerInventory() {

@@ -19,6 +19,8 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 
 public interface ServerGamePacketListenerImplBridge extends ServerCommonPacketListenerImplBridge {
 
+    boolean bridge$isReconfiguring();
+
     PlayerGameConnection bridge$getGameConnection();
 
     void bridge$handleUnsignedCommand(String command);

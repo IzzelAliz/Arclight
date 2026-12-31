@@ -17,7 +17,7 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
  import net.minecraft.network.protocol.configuration.ClientboundResetChatPacket;
  import net.minecraft.resources.Identifier;
  import net.minecraft.server.level.ClientInformation;
-@@ -61,7 +61,7 @@
+@@ -85,7 +85,7 @@
              final ResourcePackInfo pack = iter.next();
              packs.add(new ClientboundResourcePackPushPacket(pack.id(), pack.uri().toASCIIString(), pack.hash(), request.required(), iter.hasNext() ? Optional.empty() : Optional.ofNullable(prompt)));
              if (request.callback() != ResourcePackCallback.noOp()) {
@@ -26,7 +26,7 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
              }
          }
          packs.forEach(this.packetListener::send);
-@@ -129,7 +129,7 @@
+@@ -153,7 +153,7 @@
  
      @Override
      public Set<String> channels() {
@@ -35,7 +35,7 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
      }
  
      @Override
-@@ -139,7 +139,7 @@
+@@ -163,7 +163,7 @@
          if (this.channels().contains(channel)) {
              @SuppressWarnings("deprecation") // "not an API method" does not apply to us
              Identifier id = Identifier.parse(StandardMessenger.validateAndCorrectChannel(channel));
@@ -44,3 +44,12 @@ diff --git a/paper-server/src/main/java/io/papermc/paper/connection/PaperPlayerC
              this.packetListener.send(packet);
          }
      }
+@@ -176,7 +176,7 @@
+     public void sendSupportedChannels() {
+         final byte[] payload = PluginMessageBridgeImpl.encodeSupportedChannels();
+         if (payload != null) {
+-            this.packetListener.send(new ClientboundCustomPayloadPacket(new DiscardedPayload(ServerCommonPacketListenerImpl.CUSTOM_REGISTER, payload)));
++            this.packetListener.send(new ClientboundCustomPayloadPacket(io.izzel.arclight.common.mod.ArclightCommon.api().registerChannelsPayload(payload)));
+         }
+     }
+ 

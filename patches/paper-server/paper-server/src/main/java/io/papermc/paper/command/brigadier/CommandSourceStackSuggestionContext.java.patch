@@ -1,0 +1,59 @@
+diff --git a/paper-server/src/main/java/io/papermc/paper/command/brigadier/CommandSourceStackSuggestionContext.java b/paper-server/src/main/java/io/papermc/paper/command/brigadier/CommandSourceStackSuggestionContext.java
+--- a/paper-server/src/main/java/io/papermc/paper/command/brigadier/CommandSourceStackSuggestionContext.java
++++ b/paper-server/src/main/java/io/papermc/paper/command/brigadier/CommandSourceStackSuggestionContext.java
+@@ -1,6 +1,7 @@
+ package io.papermc.paper.command.brigadier;
+ 
+ import com.mojang.brigadier.context.CommandContext;
++import io.izzel.arclight.common.bridge.core.commands.CommandContextBridge;
+ import com.mojang.brigadier.suggestion.Suggestions;
+ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+ import java.util.Collection;
+@@ -28,14 +29,27 @@
+ import org.bukkit.command.CommandSender;
+ import org.bukkit.craftbukkit.entity.CraftPlayer;
+ import org.jspecify.annotations.NullMarked;
+-import org.jspecify.annotations.Nullable;
+ 
+ @NullMarked
+-public class CommandSourceStackSuggestionContext implements SuggestionContext {
++public class CommandSourceStackSuggestionContext implements SuggestionContext, CommandContextBridge {
++
++    private static final class PlayerContext extends ServerPlayerSuggestionContext implements CommandContextBridge {
++        private final CommandSourceStack source;
++
++        private PlayerContext(final CraftPlayer player, final CommandSourceStack source) {
++            super(player.getHandle());
++            this.source = source;
++        }
++
++        @Override
++        public CommandSourceStack legacyCommandSourceStack() {
++            return this.source;
++        }
++    }
+ 
+     public static SuggestionContext from(final CommandSender commandSender, final CommandSourceStack commandSourceStack) {
+         if (commandSender instanceof final CraftPlayer player)
+-            return new ServerPlayerSuggestionContext(player.getHandle(), commandSourceStack);
++            return new PlayerContext(player, commandSourceStack);
+         return new CommandSourceStackSuggestionContext(commandSourceStack);
+     }
+ 
+@@ -48,16 +62,6 @@
+     @Override
+     public PermissionSet permissions() {
+         return this.commandSourceStack.permissions();
+-    }
+-
+-    @Override
+-    public boolean hasPermission(final net.minecraft.server.permissions.@Nullable Permission permission, final String bukkitPermission) {
+-        return this.commandSourceStack.hasPermission(permission, bukkitPermission);
+-    }
+-
+-    @Override
+-    public boolean hasBukkitPermission(final String bukkitPermission) {
+-        return this.commandSourceStack.hasBukkitPermission(bukkitPermission);
+     }
+ 
+     @Override

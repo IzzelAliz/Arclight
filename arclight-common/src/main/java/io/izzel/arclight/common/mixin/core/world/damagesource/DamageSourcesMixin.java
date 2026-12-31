@@ -2,7 +2,7 @@ package io.izzel.arclight.common.mixin.core.world.damagesource;
 
 import io.izzel.arclight.common.bridge.core.world.damagesource.DamageSourceBridge;
 import io.izzel.arclight.common.bridge.core.world.damagesource.DamageSourcesBridge;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
@@ -36,7 +36,7 @@ public abstract class DamageSourcesMixin implements DamageSourcesBridge {
     public DamageSource poison;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void arclight$init(RegistryAccess p_270740_, CallbackInfo ci) {
+    private void arclight$init(HolderGetter.Provider registries, CallbackInfo ci) {
         // Dedicated context sources: leave the normal onFire()/magic() sources unmarked.
         this.melting = ((DamageSourceBridge) this.source(DamageTypes.ON_FIRE)).bridge$melting();
         this.melting = ((DamageSourceBridge) this.melting).bridge$knownCause(DamageCause.MELTING);

@@ -1,7 +1,13 @@
 package io.izzel.arclight.neoforge.mixin.neoforge;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import io.izzel.arclight.common.bridge.core.commands.CommandContextBridge;
+import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.mod.server.event.EntityEventHandler;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.mixin.Decorate;
@@ -10,10 +16,13 @@ import io.izzel.arclight.neoforge.mod.util.BlockDropsScope;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -31,6 +40,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Set;
@@ -41,6 +51,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(CommonHooks.class)
 public abstract class CommonHooksMixin {
+
+    @ModifyExpressionValue(method = "canUseEntitySelectors(Lnet/minecraft/server/permissions/PermissionSetSupplier;)Z",
+        remap = false, require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/permissions/PermissionSetSupplier;permissions()Lnet/minecraft/server/permissions/PermissionSet;"))
+    private static PermissionSet arclight$selectorPermissions(PermissionSet permissions, PermissionSetSupplier context) {
+        return CommandContextBridge.selectorPermissions(permissions, context);
+    }
 
     // Neo has already accepted the toss and cleared captureDrops before this callsite.
     @Decorate(method = "onPlayerTossEvent", remap = false, at = @At(value = "INVOKE",
@@ -73,6 +90,38 @@ public abstract class CommonHooksMixin {
             net.minecraft.stats.Stat<?> stat, Operation<Void> original) {
         io.izzel.arclight.common.mod.util.TreeCapture.award(
             player, () -> original.call(player, stat));
+    }
+
+    @WrapOperation(method = "onPlaceItemIntoWorld(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;", remap = false,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/Item;useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"),
+        require = 1, allow = 1)
+    private static InteractionResult arclight$capturePlacementDrops(Item item, UseOnContext context, Operation<InteractionResult> original,
+            @Share("placementDrops") LocalRef<List<ItemEntity>> drops) {
+        WorldBridge world = (WorldBridge) context.getLevel();
+        drops.set(new ArrayList<>());
+        var previousDrops = world.bridge$swapPlacementDrops(drops.get());
+        try {
+            return original.call(item, context);
+        } finally {
+            world.bridge$swapPlacementDrops(previousDrops);
+        }
+    }
+
+    @ModifyExpressionValue(method = "onPlaceItemIntoWorld(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;", remap = false,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/InteractionResult;consumesAction()Z"),
+        require = 1, allow = 1)
+    private static boolean arclight$releaseUnconsumedDrops(boolean consumed, UseOnContext context,
+            @Share("placementDrops") LocalRef<List<ItemEntity>> drops) {
+        if (!consumed) ((WorldBridge) context.getLevel()).bridge$commitPlacementDrops(drops.get());
+        return consumed;
+    }
+
+    @Inject(method = "onPlaceItemIntoWorld(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;", remap = false,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;applyComponents(Lnet/minecraft/core/component/DataComponentMap;)V", ordinal = 1, shift = At.Shift.AFTER),
+        require = 1, allow = 1)
+    private static void arclight$commitPlacementDrops(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir,
+            @Share("placementDrops") LocalRef<List<ItemEntity>> drops) {
+        ((WorldBridge) context.getLevel()).bridge$commitPlacementDrops(drops.get());
     }
 
     @Inject(method = "onPlaceItemIntoWorld", remap = false, at = @At("HEAD"))
@@ -132,6 +181,9 @@ public abstract class CommonHooksMixin {
         BlockDropsScope scope = arclight$currentBlockDropsScope();
         if (scope != null && scope.context() != null && scope.level() == level && entity instanceof ItemEntity itemEntity && scope.consume(itemEntity)) {
             return scope.context().getBlockDrops().add(itemEntity);
+        }
+        if (entity instanceof ItemEntity drop && ((WorldBridge) level).bridge$capturePlacementDrop(drop)) {
+            return true;
         }
         return (boolean) DecorationOps.callsite().invoke(level, entity);
     }

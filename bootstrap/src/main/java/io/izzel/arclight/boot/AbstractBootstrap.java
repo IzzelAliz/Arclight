@@ -108,7 +108,7 @@ public interface AbstractBootstrap {
     }
 
     default void setupMod(ArclightPlatform platform, boolean extract) throws Exception {
-        ArclightVersion.setVersion(ArclightVersion.CELESTIAL_SPRING);
+        ArclightVersion.setVersion(ArclightVersion.JADE_WELL);
         ArclightPlatform.setPlatform(platform);
         try (InputStream stream = ownArchiveResource(getClass(), "META-INF/MANIFEST.MF")) {
             Manifest manifest = new Manifest(stream);

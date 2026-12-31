@@ -60,7 +60,7 @@ public abstract class VanillaInventoryCodeHooksMixin {
             }
             if (event.isCancelled()) {
                 arclight$restoreUnmovedOffer(hopper, i, originalSlotContents, remainingAfterRemoval);
-                hopper.setCooldown(((WorldBridge) hopper.getLevel()).bridge$spigotConfig().hopperTransfer);
+                hopper.setCooldown(((WorldBridge) hopper.getLevel()).bridge$paperConfig().tickRates.hopperTransfer);
                 return false;
             }
 
@@ -125,7 +125,7 @@ public abstract class VanillaInventoryCodeHooksMixin {
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 if (hopper instanceof HopperBlockEntity blockEntity) {
-                    blockEntity.setCooldown(((WorldBridge) blockEntity.getLevel()).bridge$spigotConfig().hopperTransfer);
+                    blockEntity.setCooldown(((WorldBridge) blockEntity.getLevel()).bridge$paperConfig().tickRates.hopperTransfer);
                 }
                 return false;
             }

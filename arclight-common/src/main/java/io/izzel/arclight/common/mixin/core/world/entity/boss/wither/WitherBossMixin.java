@@ -74,7 +74,7 @@ public abstract class WitherBossMixin extends PathfinderMobMixin implements With
         return (boolean) DecorationOps.callsite().invoke(instance, blockPos, b, entity);
     }
 
-    @WrapOperation(method = "customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/world/entity/boss/wither/WitherBoss;heal(F)V"))
+    @WrapOperation(method = "customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/world/entity/boss/wither/WitherBoss;healNaturally(F)V"))
     private void arclight$healReason(WitherBoss instance, float amount, Operation<Void> original) {
         LivingEntityBridge bridge = (LivingEntityBridge) instance;
         EntityRegainHealthEvent.RegainReason previous = bridge.bridge$peekHealReason();
@@ -86,7 +86,7 @@ public abstract class WitherBossMixin extends PathfinderMobMixin implements With
         }
     }
 
-    @WrapOperation(method = "customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V", at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/world/entity/boss/wither/WitherBoss;heal(F)V"))
+    @WrapOperation(method = "customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V", at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/world/entity/boss/wither/WitherBoss;healNaturally(F)V"))
     private void arclight$healReason2(WitherBoss instance, float amount, Operation<Void> original) {
         LivingEntityBridge bridge = (LivingEntityBridge) instance;
         EntityRegainHealthEvent.RegainReason previous = bridge.bridge$peekHealReason();

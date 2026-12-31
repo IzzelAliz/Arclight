@@ -3,6 +3,9 @@ package io.izzel.arclight.common.mixin.core.world.level.chunk.storage;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.izzel.arclight.common.bridge.core.world.chunk.ChunkAccessBridge;
 import io.izzel.arclight.common.bridge.core.world.level.chunk.storage.SerializableChunkDataBridge;
+import io.izzel.arclight.common.bridge.core.world.level.levelgen.structure.StructureStartBridge;
+import io.izzel.arclight.mixin.Decorate;
+import io.izzel.arclight.mixin.DecorationOps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -10,6 +13,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -61,5 +67,14 @@ public class ChunkSerializerMixin implements SerializableChunkDataBridge {
 
     // TODO PalettedContainerRO is always PalettedContainer, which is RW
 
-    // unpackStructureStart CraftBukkit part implemented in StructureStart#loadStaticStart
+    @Decorate(method = "unpackStructureStart", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/level/levelgen/structure/StructureStart;load(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePieceSerializationContext;Lnet/minecraft/nbt/CompoundTag;JLnet/minecraft/world/level/levelgen/structure/Structure;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;"), require = 1, allow = 1)
+    private static StructureStart arclight$readBukkitContainer(StructurePieceSerializationContext context, CompoundTag tag,
+                                                              long seed, Structure structure) throws Throwable {
+        StructureStart start = (StructureStart) DecorationOps.callsite().invoke(context, tag, seed, structure);
+        if (start != null && tag.get("StructureBukkitValues") instanceof CompoundTag values) {
+            ((StructureStartBridge) (Object) start).bridge$getPersistentDataContainer().putAll(values);
+        }
+        return start;
+    }
 }

@@ -1,6 +1,5 @@
 package io.izzel.arclight.common.mixin.core.server.level;
 
-import com.mojang.datafixers.DataFixer;
 import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.bridge.core.server.level.ChunkMapBridge;
 import io.izzel.arclight.common.mod.util.ArclightCallbackExecutor;
@@ -10,18 +9,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.thread.BlockableEventLoop;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
-import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.chunk.status.WorldGenContext;
 import net.minecraft.world.level.dimension.LevelStem;
-import net.minecraft.world.level.entity.ChunkStatusUpdateListener;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
-import net.minecraft.world.level.storage.LevelStorageSource;
 import org.bukkit.craftbukkit.generator.CustomChunkGenerator;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,12 +21,10 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import javax.annotation.Nullable;
-import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
 @Mixin(ChunkMap.class)
@@ -54,9 +44,16 @@ public abstract class ChunkMapMixin implements ChunkMapBridge {
     @Invoker("readChunk") public abstract java.util.concurrent.CompletableFuture<java.util.Optional<net.minecraft.nbt.CompoundTag>> bridge$readChunk(net.minecraft.world.level.ChunkPos pos);
     // @formatter:on
 
-    @Inject(method = "<init>", at = @At("RETURN"))
-    private void arclight$updateRandom(ServerLevel p_214836_, LevelStorageSource.LevelStorageAccess p_214837_, DataFixer p_214838_, StructureTemplateManager p_214839_, Executor p_214840_, BlockableEventLoop p_214841_, LightChunkGetter p_214842_, ChunkGenerator chunkGenerator, ChunkStatusUpdateListener p_214845_, net.minecraft.world.level.TicketStorage ticketStorage, int p_214847_, boolean p_214848_, CallbackInfo ci) {
-        this.bridge$setChunkGenerator(chunkGenerator);
+    @ModifyArg(method = "<init>", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/level/levelgen/RandomState;createForGenerator(Lnet/minecraft/core/HolderGetter;JLnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/world/level/LevelHeightAccessor;)Lnet/minecraft/world/level/levelgen/RandomState;"),
+        index = 2, require = 1, expect = 1, allow = 1)
+    private ChunkGenerator arclight$randomStateGenerator(ChunkGenerator generator) {
+        return arclight$unwrapGenerator(generator);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static ChunkGenerator arclight$unwrapGenerator(ChunkGenerator generator) {
+        return generator instanceof CustomChunkGenerator custom ? custom.getDelegate() : generator;
     }
 
     @Redirect(method = "upgradeChunkTag", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;dimension()Lnet/minecraft/resources/ResourceKey;"))
@@ -70,7 +67,7 @@ public abstract class ChunkMapMixin implements ChunkMapBridge {
         int version = net.minecraft.nbt.NbtUtils.getDataVersion(tag, -1);
         boolean stopBelowZero = version < net.minecraft.SharedConstants.getCurrentVersion().dataVersion().version()
             && version <= 2730
-            && !((WorldBridge) this.level).bridge$spigotConfig().belowZeroGenerationInExistingChunks
+            && !io.papermc.paper.configuration.PaperConfigurationsInitializer.earlyGlobalConfig().misc.belowZeroGenerationInExistingChunks
             && "full".equals(tag.getCompoundOrEmpty("Level").getStringOr("Status", ""));
         // Keep the native DFU/context/version/error chain intact and call it exactly once.
         net.minecraft.nbt.CompoundTag upgraded = original.call(tag);
@@ -190,7 +187,7 @@ public abstract class ChunkMapMixin implements ChunkMapBridge {
         }
         var status = data.read("Status", net.minecraft.world.level.chunk.status.ChunkStatus.CODEC)
             .orElse(net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY);
-        var retrogen = data.read("below_zero_retrogen", net.minecraft.world.level.levelgen.BelowZeroRetrogen.CODEC).orElse(null);
+        var retrogen = data.read("retrogen", net.minecraft.world.level.levelgen.RetroGen.CODEC).orElse(null);
         if (retrogen == null) {
             return status.isOrAfter(net.minecraft.world.level.chunk.status.ChunkStatus.FULL)
                 ? io.papermc.paper.world.chunk.ChunkGenerationState.GENERATED
@@ -204,16 +201,11 @@ public abstract class ChunkMapMixin implements ChunkMapBridge {
 
     @Override
     public void bridge$setChunkGenerator(ChunkGenerator generator) {
-        var rg = generator;
-        if (rg instanceof CustomChunkGenerator custom) {
-            rg = custom.getDelegate();
-        }
-        if (rg instanceof NoiseBasedChunkGenerator noise) {
-            this.randomState = RandomState.create(this.level.registryAccess().lookupOrThrow(Registries.NOISE), this.level.getSeed(), noise.generatorSettings().value());
-        } else {
-            this.randomState = RandomState.create(this.level.registryAccess().lookupOrThrow(Registries.NOISE), this.level.getSeed(), false, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 63, net.minecraft.world.level.levelgen.NoiseRouterData.none());
-        }
-        this.chunkGeneratorState = generator.createState(level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET), this.randomState, level.getSeed());
+        var rg = arclight$unwrapGenerator(generator);
+        var registries = this.level.registryAccess();
+        long seed = this.level.getSeed();
+        this.randomState = RandomState.createForGenerator(registries.lookupOrThrow(Registries.NOISE), seed, rg, this.level);
+        this.chunkGeneratorState = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), this.randomState, seed);
         var old = this.worldGenContext;
         this.worldGenContext = new WorldGenContext(old.level(), generator, old.structureManager(), old.lightEngine(), old.mainThreadExecutor(), old.unsavedListener());
     }

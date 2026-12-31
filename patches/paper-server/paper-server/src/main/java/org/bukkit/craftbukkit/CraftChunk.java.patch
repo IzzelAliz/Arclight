@@ -68,16 +68,6 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/CraftChunk.java b
      }
  
      @Override
-@@ -190,8 +215,7 @@
- 
-     @Override
-     public boolean isSlimeChunk() {
--        // 987234911L is taken from Slime when seeing if a slime can spawn in a chunk
--        return this.level.paperConfig().entities.spawning.allChunksAreSlimeChunks || WorldgenRandom.seedSlimeChunk(this.getX(), this.getZ(), this.getWorld().getSeed(), level.spigotConfig.slimeSeed).nextInt(10) == 0; // Paper
-+        return this.level.paperConfig().entities.spawning.allChunksAreSlimeChunks || WorldgenRandom.seedSlimeChunk(this.getX(), this.getZ(), this.getWorld().getSeed(), ((io.izzel.arclight.common.bridge.core.world.level.WorldBridge) level).bridge$spigotConfig().slimeSeed).nextInt(10) == 0; // Paper
-     }
- 
-     @Override
 @@ -329,7 +353,8 @@
  
      @Override

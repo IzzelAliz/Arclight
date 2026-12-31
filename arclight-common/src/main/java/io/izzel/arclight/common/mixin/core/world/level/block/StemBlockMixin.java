@@ -20,8 +20,8 @@ public class StemBlockMixin {
 
     @Redirect(method = "randomTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextInt(I)I", ordinal = 0))
     private int arclight$stemRate(RandomSource random, int bound, BlockState state, ServerLevel level, BlockPos pos) {
-        var config = ((WorldBridge) level).bridge$spigotConfig();
-        int modifier = (Object) this == Blocks.PUMPKIN_STEM ? config.pumpkinModifier : config.melonModifier;
+        var config = ((WorldBridge) level).bridge$paperConfig().growthModifiers;
+        int modifier = (Object) this == Blocks.PUMPKIN_STEM ? config.pumpkin : config.melon;
         return arclight$allowStem(modifier, bound, random) ? 0 : 1;
     }
 

@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.craftbukkit.entity.CraftLivingEntity;
@@ -55,4 +54,16 @@ public abstract class ExplosionMixin_Forge {
         return result;
     }
 
+    @Decorate(method = "hurtEntities(Ljava/util/List;)V", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;scale(D)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 arclight$knockBack(Vec3 direction, double scale, @Local(ordinal = -1) Entity entity) throws Throwable {
+        var knockback = (Vec3) DecorationOps.callsite().invoke(direction, scale);
+        if (entity instanceof LivingEntity) {
+            var event = CraftEventFactory.callEntityKnockbackEvent((CraftLivingEntity) ((EntityBridge) entity).bridge$getBukkitEntity(), this.source,
+                this.damageSource.getEntity() != null ? this.damageSource.getEntity() : this.source,
+                EntityKnockbackEvent.Cause.EXPLOSION, scale, knockback);
+            knockback = event.isCancelled() ? Vec3.ZERO : org.bukkit.craftbukkit.util.CraftVector.toVec3(event.getKnockback());
+        }
+        return knockback;
+    }
 }

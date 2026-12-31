@@ -15,19 +15,19 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
  import com.mojang.datafixers.util.Pair;
 -import com.mojang.logging.LogUtils;
 -import io.papermc.paper.FeatureHooks;
+ import io.papermc.paper.mods.ModList;
+ import io.papermc.paper.mods.PaperModList;
  import io.papermc.paper.connection.PlayerGameConnection;
- import io.papermc.paper.connection.PluginMessageBridgeImpl;
- import io.papermc.paper.datacomponent.DataComponentTypes;
-@@ -23,8 +28,6 @@
+@@ -25,8 +30,6 @@
  import io.papermc.paper.math.Angle;
  import io.papermc.paper.math.Position;
  import io.papermc.paper.util.MCUtil;
 -import it.unimi.dsi.fastutil.shorts.ShortArraySet;
 -import it.unimi.dsi.fastutil.shorts.ShortSet;
- import java.io.ByteArrayOutputStream;
- import java.io.IOException;
  import java.lang.ref.WeakReference;
-@@ -67,11 +70,9 @@
+ import java.net.InetAddress;
+ import java.net.InetSocketAddress;
+@@ -66,11 +69,9 @@
  import net.minecraft.network.chat.PlayerChatMessage;
  import net.minecraft.network.chat.ResolutionContext;
  import net.minecraft.network.protocol.common.ClientboundClearDialogPacket;
@@ -39,7 +39,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
  import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
  import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
  import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
-@@ -229,7 +230,8 @@
+@@ -228,7 +229,8 @@
  
  @DelegateDeserialization(CraftOfflinePlayer.class)
  public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessageBridgeImpl {
@@ -49,7 +49,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      private static final PointersSupplier<Player> POINTERS_SUPPLIER = PointersSupplier.<Player>builder()
          .parent(CraftEntity.POINTERS_SUPPLIER)
          .resolving(Identity.NAME, Player::getName)
-@@ -345,27 +347,63 @@
+@@ -344,27 +346,63 @@
      public @Nullable InetSocketAddress getHAProxyAddress() {
          if (this.getHandle().connection == null) return null;
  
@@ -118,11 +118,11 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
 +        Preconditions.checkArgument(host != null, "Host cannot be null");
 +        Preconditions.checkState(getHandle().bridge$getTransferCookieConnection().getProtocol() == ConnectionProtocol.CONFIGURATION || getHandle().bridge$getTransferCookieConnection().getProtocol() == ConnectionProtocol.PLAY, "Can only transfer in CONFIGURATION or PLAY protocol.");
 +
-+        getHandle().bridge$getTransferCookieConnection().sendPacket(new ClientboundTransferPacket(host, port));
++        getHandle().bridge$getTransferCookieConnection().sendPacket(new ClientboundTransferPacket(host, port, java.util.Map.of()));
      }
  
      // Paper start - Implement NetworkClient
-@@ -696,16 +734,28 @@
+@@ -695,16 +733,28 @@
          } else if (com.destroystokyo.paper.ClientOption.ALLOW_SERVER_LISTINGS == type) {
              return type.getType().cast(this.getHandle().allowsListing());
          } else if (com.destroystokyo.paper.ClientOption.PARTICLE_VISIBILITY == type) {
@@ -153,7 +153,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
  
      @Override
-@@ -757,7 +807,8 @@
+@@ -756,7 +806,8 @@
              this.getHandle().connection.disconnect(Component.translatable("multiplayer.disconnect.illegal_characters"), org.bukkit.event.player.PlayerKickEvent.Cause.ILLEGAL_CHARACTERS); // Paper - kick event causes
          } else {
              if (msg.startsWith("/")) {
@@ -163,7 +163,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              } else {
                  final PlayerChatMessage playerChatMessage = PlayerChatMessage.system(msg).withUnsignedContent(Component.literal(msg));
                  // TODO chat decorating
-@@ -952,7 +1003,14 @@
+@@ -951,7 +1002,14 @@
              SectionPos sectionPos = entry.getKey();
              it.unimi.dsi.fastutil.shorts.Short2ObjectMap<net.minecraft.world.level.block.state.BlockState> blockData = entry.getValue();
  
@@ -179,7 +179,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              this.getHandle().connection.send(packet);
          }
      }
-@@ -983,15 +1041,32 @@
+@@ -982,15 +1040,32 @@
          // Construct the packets using the data allocated above and send then to the players
          for (Map.Entry<SectionPos, ChunkSectionChanges> entry : changes.entrySet()) {
              ChunkSectionChanges chunkChanges = entry.getValue();
@@ -215,7 +215,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
          }
      }
  
-@@ -1545,7 +1620,7 @@
+@@ -1544,7 +1619,7 @@
              return;
          }
  
@@ -224,7 +224,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
  
      @Override
-@@ -1700,7 +1775,6 @@
+@@ -1699,7 +1774,6 @@
                  return amount;
              }
              orb.setValue(amount);
@@ -232,7 +232,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              orb.setPosRaw(handle.getX(), handle.getY(), handle.getZ());
  
              final int toRepairFromXpAmount = net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDurabilityToRepairFromXp(
-@@ -1710,7 +1784,9 @@
+@@ -1709,7 +1783,9 @@
              final int consumedExperience = repair > 0 ? repair * amount / toRepairFromXpAmount : toRepairFromXpAmount; // Paper - prevent division by 0
              org.bukkit.event.player.PlayerItemMendEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callPlayerItemMendEvent(handle, orb, itemstack, selected.get().inSlot(), repair, consumedExperience);
              repair = event.getRepairAmount();
@@ -243,7 +243,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              if (!event.isCancelled()) {
                  amount -= consumedExperience; // Use previously computed variable to reduce diff on change.
                  itemstack.setDamageValue(itemstack.getDamageValue() - repair);
-@@ -2044,7 +2120,7 @@
+@@ -2043,7 +2119,7 @@
          handle.onUpdateAbilities();
          connection.internalTeleport(net.minecraft.world.entity.PositionMoveRotation.of(this.getHandle()), java.util.Collections.emptySet());
          net.minecraft.server.players.PlayerList playerList = this.server.getServer().getPlayerList();
@@ -252,7 +252,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
          playerList.sendLevelInfo(handle, level);
          playerList.sendAllPlayerInfo(handle);
  
-@@ -2230,8 +2306,8 @@
+@@ -2229,8 +2305,8 @@
      }
  
      private void sendCustomPayload(Identifier id, byte[] message) {
@@ -263,7 +263,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
  
      @Override
-@@ -2301,7 +2377,8 @@
+@@ -2300,7 +2376,8 @@
              final net.kyori.adventure.resource.ResourcePackInfo pack = iter.next();
              packs.add(new ClientboundResourcePackPushPacket(pack.id(), pack.uri().toASCIIString(), pack.hash(), request.required(), iter.hasNext() ? Optional.empty() : Optional.ofNullable(prompt)));
              if (request.callback() != net.kyori.adventure.resource.ResourcePackCallback.noOp()) {
@@ -273,7 +273,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              }
          }
          this.sendBundle(packs);
-@@ -2365,9 +2442,7 @@
+@@ -2364,9 +2441,7 @@
  
      @Override
      public Set<String> channels() {
@@ -284,16 +284,16 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
  
      @Override
-@@ -2391,7 +2466,7 @@
-                 }
-             }
- 
--            this.sendCustomPayload(ServerGamePacketListenerImpl.CUSTOM_REGISTER, stream.toByteArray());
-+            this.sendCustomPayload(Identifier.withDefaultNamespace("register"), stream.toByteArray());
+@@ -2378,7 +2453,7 @@
+         if (this.getHandle().connection == null) return;
+         final byte[] payload = PluginMessageBridgeImpl.encodeSupportedChannels();
+         if (payload != null) {
+-            this.sendCustomPayload(ServerGamePacketListenerImpl.CUSTOM_REGISTER, payload);
++            this.sendCustomPayload(Identifier.withDefaultNamespace("register"), payload);
          }
      }
  
-@@ -2616,14 +2691,8 @@
+@@ -2603,14 +2678,8 @@
      @Override
      public void sendHealthUpdate() {
          FoodData foodData = this.getHandle().getFoodData();
@@ -309,7 +309,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
  
      public void injectScaledMaxHealth(Collection<AttributeInstance> collection, boolean force) {
-@@ -2725,7 +2794,8 @@
+@@ -2712,7 +2781,8 @@
      // Paper start
      @Override
      public java.util.Locale locale() {
@@ -319,7 +319,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
      // Paper end
  
-@@ -2745,12 +2815,12 @@
+@@ -2732,12 +2802,12 @@
  
      // Paper start
      public void setAffectsSpawning(boolean affects) {
@@ -334,7 +334,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
      // Paper end
  
-@@ -2805,13 +2875,17 @@
+@@ -2792,13 +2862,17 @@
          this.getHandle().connection.send(new net.minecraft.network.protocol.game.ClientboundDeleteChatPacket(new net.minecraft.network.chat.MessageSignature.Packed(sig)));
      }
  
@@ -354,7 +354,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
          );
      }
  
-@@ -2819,7 +2893,7 @@
+@@ -2806,7 +2880,7 @@
      public void sendMessage(net.kyori.adventure.text.Component message, net.kyori.adventure.chat.ChatType.Bound boundChatType) {
          if (getHandle().connection == null) return;
  
@@ -363,7 +363,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
          this.getHandle().sendChatMessage(new net.minecraft.network.chat.OutgoingChatMessage.Disguised(component), this.getHandle().isTextFilteringEnabled(), this.toHandle(boundChatType));
      }
  
-@@ -2827,7 +2901,7 @@
+@@ -2814,7 +2888,7 @@
      public void sendMessage(net.kyori.adventure.chat.SignedMessage signedMessage, net.kyori.adventure.chat.ChatType.Bound boundChatType) {
          if (getHandle().connection == null) return;
  
@@ -372,7 +372,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              this.getHandle().sendChatMessage(net.minecraft.network.chat.OutgoingChatMessage.create(view.playerChatMessage()), this.getHandle().isTextFilteringEnabled(), this.toHandle(boundChatType));
              return;
          }
-@@ -2851,12 +2925,12 @@
+@@ -2838,12 +2912,12 @@
      @Override
      public void sendMessage(final net.kyori.adventure.text.Component message) {
          if (getHandle().connection == null) return;
@@ -387,7 +387,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
          this.getHandle().connection.send(packet);
      }
  
-@@ -2896,9 +2970,9 @@
+@@ -2883,9 +2957,9 @@
          if (times != null) {
              connection.send(new ClientboundSetTitlesAnimationPacket(ticks(times.fadeIn()), ticks(times.stay()), ticks(times.fadeOut())));
          }
@@ -399,7 +399,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
          connection.send(tp);
      }
  
-@@ -2907,10 +2981,10 @@
+@@ -2894,10 +2968,10 @@
          Preconditions.checkArgument(part != null, "part cannot be null");
          Preconditions.checkArgument(value != null, "value cannot be null");
          if (part == net.kyori.adventure.title.TitlePart.TITLE) {
@@ -412,7 +412,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              this.getHandle().connection.send(sp);
          } else if (part == net.kyori.adventure.title.TitlePart.TIMES) {
              final net.kyori.adventure.title.Title.Times times = (net.kyori.adventure.title.Title.Times) value;
-@@ -3051,13 +3125,17 @@
+@@ -3038,13 +3112,17 @@
  
          @Override
          public InetSocketAddress getRawAddress() {
@@ -432,7 +432,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
              }
          }
  
-@@ -3112,7 +3190,7 @@
+@@ -3099,7 +3177,7 @@
          public void sendMessage(net.md_5.bungee.api.ChatMessageType position, UUID sender, BaseComponent... components) {
              if (CraftPlayer.this.getHandle().connection == null) return;
  
@@ -441,22 +441,25 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
          }
  
          // Paper start
-@@ -3125,10 +3203,10 @@
+@@ -3115,7 +3193,7 @@
+         if (this.getHandle().connection == null) {
+             return null;
+         }
+-        return this.getHandle().connection.debugInfo().getBrand();
++        return this.getHandle().connection.debugInfo().brand;
+     }
  
      @Override
-     public String getClientBrandName() {
--        if (this.getHandle().connection == null) {
--            return null;
--        }
--        return this.getHandle().connection.clientBrand;
-+        var listener = this.getHandle().connection;
-+        if (listener == null) return null;
-+        var connection = ((io.izzel.arclight.common.bridge.core.server.network.ServerCommonPacketListenerImplBridge) listener).bridge$getConnection();
-+        return ((io.izzel.arclight.common.bridge.core.network.ConnectionBridge) connection).bridge$getClientBrandName();
+@@ -3123,7 +3201,7 @@
+         if (this.getHandle().connection == null) {
+             return PaperModList.fromMinecraft(Collections.emptyMap());
+         }
+-        return PaperModList.fromMinecraft(this.getHandle().connection.debugInfo().getModProperties());
++        return PaperModList.fromMinecraft(this.getHandle().connection.debugInfo().modProperties);
      }
  
      // Paper start
-@@ -3139,37 +3217,52 @@
+@@ -3134,37 +3212,52 @@
  
      @Override
      public int getWardenWarningCooldown() {
@@ -516,7 +519,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
      // Paper end
  
-@@ -3189,19 +3282,36 @@
+@@ -3184,19 +3277,36 @@
      @Override
      public Set<java.lang.Long> getSentChunkKeys() {
          org.spigotmc.AsyncCatcher.catchOp("accessing sent chunks");
@@ -556,7 +559,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
      // Paper end
  
-@@ -3212,32 +3322,37 @@
+@@ -3207,32 +3317,37 @@
  
      @Override
      public int getViewDistance() {
@@ -589,7 +592,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
 +        if (player.getChunkTrackingView() instanceof net.minecraft.server.level.ChunkTrackingView.Positioned view) {
 +            return view.viewDistance();
 +        }
-+        return net.minecraft.util.Mth.clamp(player.requestedViewDistance(), 2,
++        return Math.clamp(player.requestedViewDistance(), 2,
 +            player.level().getChunkSource().chunkMap.serverViewDistance);
      }
  
@@ -600,7 +603,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlaye
      }
  
      // Paper start - entity effect API
-@@ -3315,26 +3430,44 @@
+@@ -3310,26 +3425,44 @@
  
      @Override
      public org.bukkit.entity.Entity releaseLeftShoulderEntity() {

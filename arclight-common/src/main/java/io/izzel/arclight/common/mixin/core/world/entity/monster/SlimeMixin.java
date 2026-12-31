@@ -14,7 +14,7 @@ public abstract class SlimeMixin extends MobMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/WorldgenRandom;seedSlimeChunk(IIJJ)Lnet/minecraft/util/RandomSource;"), require = 1)
     private static net.minecraft.util.RandomSource arclight$slimeSeed(int x, int z, long worldSeed, long salt, Operation<net.minecraft.util.RandomSource> original, @Local(argsOnly = true) net.minecraft.world.level.LevelAccessor level) {
         var world = (io.izzel.arclight.common.bridge.core.world.level.WorldBridge) ((net.minecraft.world.level.WorldGenLevel) level).getLevel();
-        return original.call(x, z, worldSeed, (long) world.bridge$spigotConfig().slimeSeed);
+        return original.call(x, z, worldSeed, world.bridge$paperConfig().entities.spawning.slimeChunkSeed.or(salt));
     }
 
     @ModifyVariable(

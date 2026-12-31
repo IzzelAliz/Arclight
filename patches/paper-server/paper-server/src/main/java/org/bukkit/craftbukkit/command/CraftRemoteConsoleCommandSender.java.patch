@@ -12,10 +12,14 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/command/CraftRemo
      private final RconConsoleSource listener;
  
      public CraftRemoteConsoleCommandSender(RconConsoleSource listener) {
-@@ -35,6 +39,30 @@
-     }
- 
-     @Override
+@@ -31,6 +35,30 @@
+     public void sendMessage(String... messages) {
+         for (String message : messages) {
+             this.sendMessage(message);
++        }
++    }
++
++    @Override
 +    public void sendMessage(final net.kyori.adventure.text.Component message) {
 +        // RCON is a plain-text response, not another console logger. Keep this listener's buffer as the only sink.
 +        this.sendMessage(PLAIN_TEXT.serialize(net.kyori.adventure.translation.GlobalTranslator.render(message, java.util.Locale.US)));
@@ -24,7 +28,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/command/CraftRemo
 +    @Override
 +    public void sendMessage(final net.kyori.adventure.text.Component message, final net.kyori.adventure.chat.ChatType.Bound boundChatType) {
 +        this.sendMessage(CraftConsoleCommandSender.decorateMessage(message, boundChatType,
-+            this.listener.createCommandSourceStack().registryAccess()));
++            this.listener.createCommandSourceStack().getServer().registryAccess()));
 +    }
 +
 +    @Override
@@ -36,10 +40,6 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/command/CraftRemo
 +            this.sendMessage(content);
 +        } else {
 +            this.sendMessage(content, boundChatType);
-+        }
-+    }
-+
-+    @Override
-     public String getName() {
-         return "Rcon";
+         }
      }
+ 

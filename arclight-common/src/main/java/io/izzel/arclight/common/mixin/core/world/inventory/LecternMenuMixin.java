@@ -69,7 +69,7 @@ public abstract class LecternMenuMixin extends AbstractContainerMenuMixin implem
                 ? PlayerLecternPageChangeEvent.PageChangeDirection.LEFT
                 : PlayerLecternPageChangeEvent.PageChangeDirection.RIGHT;
             var event = new PlayerLecternPageChangeEvent((org.bukkit.entity.Player) ((PlayerBridge) player).bridge$getBukkitEntity(),
-                inventory.getHolder(), inventory.getBook(), direction, currentPage, newPage);
+                inventory, inventory.getHolder(), inventory.getBook(), direction, currentPage, newPage);
             if (!event.callEvent()) {
                 DecorationOps.cancel().invoke(false);
                 return;
@@ -81,7 +81,9 @@ public abstract class LecternMenuMixin extends AbstractContainerMenuMixin implem
 
     @Inject(method = "clickMenuButton", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/Container;removeItemNoUpdate(I)Lnet/minecraft/world/item/ItemStack;"))
     public void arclight$takeBook(Player playerIn, int id, CallbackInfoReturnable<Boolean> cir) {
-        PlayerTakeLecternBookEvent event = new PlayerTakeLecternBookEvent(((ServerPlayerBridge) this.playerInventory.player).bridge$getBukkitEntity(), ((CraftInventoryLectern) getBukkitView().getTopInventory()).getHolder());
+        CraftInventoryLectern inventory = (CraftInventoryLectern) getBukkitView().getTopInventory();
+        var event = new PlayerTakeLecternBookEvent(((ServerPlayerBridge) this.playerInventory.player).bridge$getBukkitEntity(),
+            inventory, inventory.getHolder());
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             cir.setReturnValue(false);

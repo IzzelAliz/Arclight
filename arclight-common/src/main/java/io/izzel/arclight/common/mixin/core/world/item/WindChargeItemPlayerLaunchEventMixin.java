@@ -7,6 +7,7 @@ import com.llamalad7.mixinextras.sugar.Cancellable;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.izzel.arclight.common.mod.server.event.ArclightEventFactory;
+import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundCooldownPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,9 +46,9 @@ public abstract class WindChargeItemPlayerLaunchEventMixin {
     }
 
     @WrapOperation(method = "use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"), require = 1, allow = 1)
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;DDDLnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;FF)V"), require = 1, allow = 1)
     private void arclight$deferLaunchSound(Level level, Entity excluded, double x, double y, double z,
-                                          SoundEvent soundEvent, SoundSource soundSource, float volume, float pitch,
+                                          Holder<SoundEvent> soundEvent, SoundSource soundSource, float volume, float pitch,
                                           Operation<Void> original,
                                           Level hostLevel, Player player, InteractionHand hand,
                                           @Share("arclightItemLaunchPitch") LocalRef<Supplier<Float>> random,

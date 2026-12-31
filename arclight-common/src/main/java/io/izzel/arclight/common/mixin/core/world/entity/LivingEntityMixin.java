@@ -1,5 +1,6 @@
 package io.izzel.arclight.common.mixin.core.world.entity;
 
+import io.izzel.arclight.common.mod.server.block.DispenserBlockHooks;
 import io.izzel.arclight.common.mod.util.BulkEffectRemovalContext;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import com.google.common.base.Function;
@@ -12,16 +13,18 @@ import io.izzel.arclight.common.bridge.core.world.entity.LivingEntityBridge;
 import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import io.izzel.arclight.common.bridge.core.server.network.ServerGamePacketListenerImplBridge;
 import io.izzel.arclight.common.bridge.core.world.level.LevelAccessorBridge;
-import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.mod.server.ArclightServer;
 import io.izzel.arclight.common.mod.server.event.ArclightEventFactory;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.server.level.ServerLevel;
@@ -31,7 +34,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.EntityTypeTags;
-import net.minecraft.util.Mth;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.damagesource.CombatTracker;
@@ -51,6 +54,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.core.component.DataComponents;
@@ -62,6 +66,7 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -77,7 +82,6 @@ import org.bukkit.event.entity.*;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.objectweb.asm.Opcodes;
 import org.slf4j.Logger;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -94,6 +98,7 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.function.BiConsumer;
 
 @SuppressWarnings({"ConstantConditions", "Guava"})
 @Mixin(LivingEntity.class)
@@ -108,6 +113,7 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
     @Shadow public abstract float getYHeadRot();
     @Shadow public abstract int getLastHurtByPlayerMemoryTime();
     @Shadow protected abstract boolean shouldDropExperience();
+    @Shadow protected abstract boolean shouldDropLoot(ServerLevel level);
     @Shadow protected abstract boolean isAlwaysExperienceDropper();
     @Shadow @Nullable public abstract net.minecraft.world.entity.player.Player getLastHurtByPlayer();
     @Shadow public int deathTime;
@@ -173,6 +179,21 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
 
     @Shadow public abstract int getArmorValue();
 
+    @Override
+    public void bridge$collectShearDrops(ServerLevel level, ResourceKey<LootTable> table, ItemStack tool,
+            BiConsumer<ServerLevel, ItemStack> collector) {
+        this.dropFromShearingLootTable(level, table, tool, collector);
+    }
+
+    @Inject(method = "dropFromShearingLootTable", at = @At("HEAD"), cancellable = true, require = 1, allow = 1)
+    private void arclight$dispensedShearDrops(ServerLevel level, ResourceKey<LootTable> table, ItemInstance tool,
+            BiConsumer<ServerLevel, ItemStack> dropper, CallbackInfo ci) {
+        var shear = DispenserBlockHooks.shear;
+        if (shear != null && shear.drop((LivingEntity) (Object) this, level, table, tool, dropper)) {
+            ci.cancel();
+        }
+    }
+
     public int expToDrop;
 
     public CraftAttributeMap craftAttributes;
@@ -225,12 +246,12 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
     }
 
     public SoundEvent getDrinkingSound0(ItemStack itemstack) {
-        return itemstack.getOrDefault(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK).sound().value();
+        return itemstack.getOrDefault(DataComponents.CONSUMABLE, Consumables.DEFAULT_DRINK).sound().orElse(net.minecraft.sounds.SoundEvents.GENERIC_DRINK).value();
     }
 
     public SoundEvent getEatingSound0(ItemStack itemstack) {
         Consumable consumable = itemstack.get(DataComponents.CONSUMABLE);
-        return (consumable != null ? consumable : Consumables.DEFAULT_FOOD).sound().value();
+        return (consumable != null ? consumable : Consumables.DEFAULT_FOOD).sound().orElse(net.minecraft.sounds.SoundEvents.GENERIC_EAT).value();
     }
 
     // Preserve NMS invocation for Citizens2
@@ -285,7 +306,7 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
 
     @Decorate(method = "die", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;info(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"))
     private void arclight$logNamedEntityDeath(Logger instance, String s, Object o1, Object o2) throws Throwable {
-        if (!SpigotConfig.logNamedDeaths) {
+        if (!GlobalConfiguration.get().logging.namedLivingEntityDeaths) {
             return;
         }
         DecorationOps.callsite().invoke(instance, s, o1, o2);
@@ -535,7 +556,7 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
         if (this instanceof ServerPlayerBridge && ((ServerPlayerBridge) this).bridge$initialized()) {
             CraftPlayer player = ((ServerPlayerBridge) this).bridge$getBukkitEntity();
 
-            double realHealth = Mth.clamp(health, 0.0F, player.getMaxHealth());
+            double realHealth = Math.clamp(health, 0.0F, player.getMaxHealth());
             player.setRealHealth(realHealth);
 
             player.updateScaledHealth(false);
@@ -563,16 +584,21 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
         this.knockback(d, e, f, this.damageSources().generic(), 0.0F);
     }
 
-    @Decorate(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"))
-    private void arclight$knockbackEvent(LivingEntity instance, double x, double y, double z, double d, double e, double f, DamageSource source, float damage, boolean comesFromEffect) throws Throwable {
+    @Override
+    public io.papermc.paper.event.entity.EntityKnockbackEvent bridge$callKnockbackEvent(double power, Vec3 increment) {
         var attacker = arclight$knockbackAttacker;
         var cause = arclight$knockbackCause == null ? EntityKnockbackEvent.KnockbackCause.UNKNOWN : arclight$knockbackCause;
         arclight$knockbackAttacker = null;
         arclight$knockbackCause = null;
+        return CraftEventFactory.callEntityKnockbackEvent(this.getBukkitEntity(), attacker, attacker,
+            io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.valueOf(cause.name()), power, increment);
+    }
+
+    @Decorate(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"))
+    private void arclight$knockbackEvent(LivingEntity instance, double x, double y, double z, double d, double e, double f, DamageSource source, float damage, boolean comesFromEffect) throws Throwable {
         Vec3 before = instance.getDeltaMovement();
         Vec3 increment = new Vec3(x, y, z).subtract(before);
-        var event = CraftEventFactory.callEntityKnockbackEvent(this.getBukkitEntity(), attacker, attacker,
-            io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.valueOf(cause.name()), d, increment);
+        var event = this.bridge$callKnockbackEvent(d, increment);
         if (!event.isCancelled()) {
             var knockback = event.getKnockback();
             DecorationOps.callsite().invoke(instance, before.x + knockback.getX(), before.y + knockback.getY(), before.z + knockback.getZ());
@@ -617,7 +643,29 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
     public EntityDamageEvent arclight$fireEntityDamageEvent(DamageSource source, float original) {
         float damage = original;
 
-        Function<Double, Double> blocking = f -> -((this.getItemBlockingWith() != null) ? f : 0.0);
+        // Preview the component only: applyItemBlocking also fires loader hooks and damages the item.
+        Function<Double, Double> blocking = f -> {
+            float amount = f.floatValue();
+            if (amount <= 0.0F) {
+                ItemStack weapon = source.getWeaponItem();
+                if (weapon == null || !weapon.is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE)) return 0D;
+            }
+            ItemStack item = this.getItemBlockingWith();
+            if (item == null) return 0D;
+            var attacks = item.get(DataComponents.BLOCKS_ATTACKS);
+            if (attacks == null || attacks.bypassedBy().map(types -> types.contains(source.typeHolder())).orElse(false)
+                || source.getDirectEntity() instanceof AbstractArrow arrow && arrow.getPierceLevel() > 0) {
+                return 0D;
+            }
+            Vec3 sourcePos = source.getSourcePosition();
+            double angle = (float) Math.PI;
+            if (sourcePos != null) {
+                Vec3 delta = sourcePos.subtract(this.position());
+                Vec3 view = Entity.calculateViewVector(0.0F, this.getYHeadRot());
+                angle = Math.acos(new Vec3(delta.x, 0.0, delta.z).normalize().dot(view));
+            }
+            return (double) -attacks.resolveBlockedDamage(source, amount, angle).orElse(0.0F);
+        };
         float blockingModifier = blocking.apply((double) damage).floatValue();
         damage += blockingModifier;
 
@@ -700,6 +748,23 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
     }
 
     private transient EntityRegainHealthEvent.RegainReason arclight$regainReason;
+    private transient boolean arclight$fastRegen;
+
+    @Decorate(method = "healNaturally(F)V", inject = true, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/LivingEntity;getHealth()F"), require = 1, allow = 1)
+    private void arclight$naturalHealEvent(float amount) throws Throwable {
+        var reason = arclight$regainReason == null ? EntityRegainHealthEvent.RegainReason.CUSTOM : arclight$regainReason;
+        boolean fastRegen = arclight$fastRegen;
+        arclight$regainReason = null;
+        arclight$fastRegen = false;
+        var event = new EntityRegainHealthEvent(this.getBukkitEntity(), amount, reason, fastRegen);
+        if (this.valid && !event.callEvent()) {
+            DecorationOps.cancel().invoke();
+            return;
+        }
+        amount = (float) event.getAmount();
+        DecorationOps.blackhole().invoke(amount);
+    }
 
     public void heal(float healAmount, EntityRegainHealthEvent.RegainReason regainReason) {
         bridge$pushHealReason(regainReason);
@@ -722,9 +787,10 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
         }
     }
 
-    @Inject(method = "heal", at = @At(value = "RETURN"))
+    @Inject(method = {"heal(F)V", "healNaturally(F)V"}, at = @At("RETURN"))
     public void arclight$resetReason(float healAmount, CallbackInfo ci) {
         arclight$regainReason = null;
+        arclight$fastRegen = false;
     }
 
     public CraftLivingEntity getBukkitEntity() {
@@ -793,33 +859,6 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
         if (event.isCancelled()) {
             ci.cancel();
         }
-    }
-
-    @Inject(method = "jumpFromGround", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/LivingEntity;needsSync:Z", opcode = Opcodes.PUTFIELD))
-    private void arclight$exhaustPlayerJump(CallbackInfo ci) {
-        if (!((Object) this instanceof net.minecraft.world.entity.player.Player player)) {
-            return;
-        }
-        org.spigotmc.SpigotWorldConfig config = ((WorldBridge) level()).bridge$spigotConfig();
-        float exhaustion;
-        EntityExhaustionEvent.ExhaustionReason reason;
-        if (config != null) {
-            if (this.isSprinting()) {
-                exhaustion = config.jumpSprintExhaustion;
-                reason = EntityExhaustionEvent.ExhaustionReason.JUMP_SPRINT;
-            } else {
-                exhaustion = config.jumpWalkExhaustion;
-                reason = EntityExhaustionEvent.ExhaustionReason.JUMP;
-            }
-        } else if (this.isSprinting()) {
-            exhaustion = 0.2F;
-            reason = EntityExhaustionEvent.ExhaustionReason.JUMP_SPRINT;
-        } else {
-            exhaustion = 0.05F;
-            reason = EntityExhaustionEvent.ExhaustionReason.JUMP;
-        }
-        ((io.izzel.arclight.common.bridge.core.world.entity.player.PlayerBridge) player).bridge$pushExhaustReason(reason);
-        player.causeFoodExhaustion(exhaustion);
     }
 
     @Decorate(method = "createWitherRose(Lnet/minecraft/world/entity/LivingEntity;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"))
@@ -949,7 +988,13 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
 
     @Override
     public void bridge$pushHealReason(EntityRegainHealthEvent.RegainReason regainReason) {
+        bridge$pushHealReason(regainReason, false);
+    }
+
+    @Override
+    public void bridge$pushHealReason(EntityRegainHealthEvent.RegainReason regainReason, boolean fastRegen) {
         arclight$regainReason = regainReason;
+        arclight$fastRegen = fastRegen;
     }
 
     @Override
@@ -1012,8 +1057,8 @@ public abstract class LivingEntityMixin extends EntityMixin implements LivingEnt
         if (!flag && !ItemStack.isSameItemSameComponents(oldItem, newItem) && !this.firstTick) {
             Equippable equipable = newItem.get(DataComponents.EQUIPPABLE);
             if (!this.level().isClientSide() && !this.isSpectator()) {
-                if (!this.isSilent() && equipable != null && equipable.slot() == slot && !silent) {
-                    this.level().playSeededSound(null, this.getX(), this.getY(), this.getZ(), equipable.equipSound(), this.getSoundSource(), 1.0F, 1.0F, this.random.nextLong());
+                if (!this.isSilent() && equipable != null && equipable.slot() == slot && !silent && equipable.equipSound().isPresent()) {
+                    this.level().playSeededSound(null, this.getX(), this.getY(), this.getZ(), equipable.equipSound().get(), this.getSoundSource(), 1.0F, 1.0F, this.random.nextLong());
                 }
 
                 if (this.doesEmitEquipEvent(slot)) {

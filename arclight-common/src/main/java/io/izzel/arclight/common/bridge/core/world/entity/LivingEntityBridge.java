@@ -3,6 +3,8 @@ package io.izzel.arclight.common.bridge.core.world.entity;
 import io.izzel.arclight.common.bridge.core.entity.EntityBridge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
@@ -13,6 +15,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.craftbukkit.entity.CraftLivingEntity;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityKnockbackEvent;
@@ -21,8 +25,12 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
 
 import javax.annotation.Nullable;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 public interface LivingEntityBridge extends EntityBridge {
+
+    void bridge$collectShearDrops(ServerLevel level, ResourceKey<LootTable> table, ItemStack tool,
+            BiConsumer<ServerLevel, ItemStack> collector);
 
     default boolean bridge$capturePlayerDrop(net.minecraft.world.entity.item.ItemEntity item) {
         return false;
@@ -48,6 +56,8 @@ public interface LivingEntityBridge extends EntityBridge {
 
     void bridge$pushHealReason(EntityRegainHealthEvent.RegainReason regainReason);
 
+    void bridge$pushHealReason(EntityRegainHealthEvent.RegainReason regainReason, boolean fastRegen);
+
     /** Reads the pending one-shot reason without consuming it; null means none. */
     @Nullable
     EntityRegainHealthEvent.RegainReason bridge$peekHealReason();
@@ -68,6 +78,8 @@ public interface LivingEntityBridge extends EntityBridge {
     boolean bridge$willRemoveEffect(MobEffectInstance effect);
 
     void bridge$pushKnockbackCause(Entity attacker, EntityKnockbackEvent.KnockbackCause cause);
+
+    io.papermc.paper.event.entity.EntityKnockbackEvent bridge$callKnockbackEvent(double power, Vec3 increment);
 
     @Override
     default CraftLivingEntity getBukkitEntity() {

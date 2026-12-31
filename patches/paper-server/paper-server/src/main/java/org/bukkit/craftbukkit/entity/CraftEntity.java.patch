@@ -1,15 +1,15 @@
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-@@ -330,7 +330,7 @@
-             }
-         }
+@@ -346,7 +346,7 @@
+             relativeFlags.contains(net.minecraft.world.entity.Relative.Z) ? target.z - entity.getZ() : target.z
+         );
  
--        return this.entity.teleport(new TeleportTransition(
+-        return entity.teleport(new TeleportTransition(
 +        TeleportTransition transition = new TeleportTransition(
-             ((CraftWorld) location.getWorld()).getHandle(),
-             CraftLocation.toVec3(location),
+             level,
+             position,
              Vec3.ZERO,
-@@ -339,10 +339,12 @@
+@@ -355,10 +355,12 @@
              false,
              false,
              relativeFlags,
@@ -25,8 +25,8 @@
 +        return entity.teleport(transition) != null;
      }
  
-     public static net.minecraft.world.entity.Relative deltaRelativeToNMS(TeleportFlag.Relative apiFlag) {
-@@ -436,7 +438,10 @@
+     public static net.minecraft.world.entity.Relative relativeToNMS(final TeleportFlag.Relative apiFlag) {
+@@ -469,7 +471,10 @@
      @Override
      public void setVisualFire(final TriState fire) {
          Preconditions.checkArgument(fire != null, "TriState cannot be null");
@@ -38,7 +38,7 @@
      }
  
      @Override
-@@ -446,7 +451,7 @@
+@@ -479,7 +484,7 @@
  
      @Override
      public TriState getVisualFire() {
@@ -47,7 +47,7 @@
      }
  
      @Override
-@@ -473,23 +478,23 @@
+@@ -506,23 +511,23 @@
  
      @Override
      public boolean isFreezeTickingLocked() {
@@ -76,7 +76,7 @@
      }
  
      @Override
-@@ -1123,7 +1128,7 @@
+@@ -1166,7 +1171,7 @@
                  this.getHandle().registryAccess()
              );
  
@@ -85,7 +85,7 @@
              this.getHandle().saveWithoutId(tagValueOutput);
  
              return tagValueOutput.buildResult();
-@@ -1132,35 +1137,17 @@
+@@ -1175,35 +1180,17 @@
  
      // re-sends the spawn entity packet to updated values which cannot be updated otherwise
      protected void update() {
@@ -127,7 +127,7 @@
      }
  
      private static PermissibleBase getPermissibleBase() {
-@@ -1188,28 +1175,7 @@
+@@ -1231,28 +1218,7 @@
          Preconditions.checkArgument(location.getWorld() != null, "Target world cannot be null");
          Preconditions.checkState(!this.entity.generation, "Cannot teleport entity to an other world during world generation");
          location.checkFinite();
@@ -157,7 +157,7 @@
      }
      // Paper end - more teleport API / async chunk API
  
-@@ -1238,26 +1204,17 @@
+@@ -1281,26 +1247,17 @@
  
      @Override
      public Location getOrigin() {
@@ -187,7 +187,7 @@
      }
  
      @Override
-@@ -1277,7 +1234,8 @@
+@@ -1320,7 +1277,8 @@
  
      @Override
      public boolean isTicking() {
@@ -197,7 +197,7 @@
      }
  
      @Override
-@@ -1302,10 +1260,10 @@
+@@ -1345,10 +1303,10 @@
          this.entity.setLevel(((CraftWorld) location.getWorld()).getHandle());
          this.entity.setPos(location.getX(), location.getY(), location.getZ());
          this.entity.setRot(location.getYaw(), location.getPitch());

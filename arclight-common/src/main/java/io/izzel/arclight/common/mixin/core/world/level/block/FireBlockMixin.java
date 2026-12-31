@@ -1,5 +1,10 @@
 package io.izzel.arclight.common.mixin.core.world.level.block;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Cancellable;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.izzel.arclight.common.bridge.core.world.level.block.FireBlockBridge;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.BlockPos;
@@ -9,6 +14,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +28,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FireBlock.class)
 public abstract class FireBlockMixin extends BaseFireBlockMixin implements FireBlockBridge {
@@ -66,6 +73,20 @@ public abstract class FireBlockMixin extends BaseFireBlockMixin implements FireB
         } else {
             return blockState.getHandle();
         }
+    }
+
+    @WrapOperation(method = "checkBurnOut", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"))
+    private boolean arclight$burnSpread(Level level, BlockPos pos, BlockState state, Operation<Boolean> original,
+            @Share(value = "source", namespace = "arclight:burn") LocalRef<BlockPos> source, @Cancellable CallbackInfo ci) {
+        if (source.get() == null) {
+            return original.call(level, pos, state);
+        }
+        if (!CraftEventFactory.handleBlockSpreadEvent(level, source.get(), pos, state, Block.UPDATE_ALL)) {
+            ci.cancel();
+            return false;
+        }
+        return true;
     }
 
     @Override

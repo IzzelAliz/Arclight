@@ -7,15 +7,22 @@ import io.izzel.arclight.common.mod.mixins.annotation.CreateConstructor;
 import io.izzel.arclight.common.mod.mixins.annotation.ShadowConstructor;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
+import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.VecDeltaCodec;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerPlayerConnection;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InterpolationTracker;
+import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.entity.UpdateInterval;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerVelocityEvent;
@@ -43,6 +50,14 @@ public abstract class ServerEntityMixin implements ServerEntityBridge {
     @Shadow @Final private Entity entity;
     @Shadow @Final private ServerLevel level;
     @Shadow @Final private ServerEntity.Synchronizer synchronizer;
+    @Shadow @Final private InterpolationTracker interpolationTracker;
+    @Shadow @Final private VecDeltaCodec positionCodec;
+    @Shadow private byte lastSentYRot;
+    @Shadow private byte lastSentXRot;
+    @Shadow private byte lastSentYHeadRot;
+    @Shadow private boolean wasOnGround;
+    @Shadow private boolean wasRiding;
+    @Shadow private int teleportDelay;
     @Shadow private int tickCount;
     @Shadow protected abstract void sendDirtyEntityData();
     // @formatter:on
@@ -70,6 +85,34 @@ public abstract class ServerEntityMixin implements ServerEntityBridge {
     @Override
     public void bridge$setTrackedPlayers(Set<ServerPlayerConnection> trackedPlayers) {
         this.trackedPlayers = trackedPlayers;
+    }
+
+    @Override
+    public void bridge$onTeleport() {
+        Vec3 position = this.entity.trackingPosition();
+        this.interpolationTracker.clear();
+        this.synchronizer.sendToTrackingPlayers(ClientboundEntityPositionSyncPacket.of(this.entity, PositionPath.of(position)));
+        this.positionCodec.setBase(position);
+        this.lastSentYRot = Mth.packDegrees(this.entity.getYRot());
+        this.lastSentXRot = Mth.packDegrees(this.entity.getXRot());
+        this.lastSentYHeadRot = Mth.packDegrees(this.entity.getYHeadRot());
+        this.wasOnGround = this.entity.onGround();
+        this.teleportDelay = 0;
+    }
+
+    @Inject(method = "sendPairingData", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getAddEntityPacket(Lnet/minecraft/server/level/ServerEntity;)Lnet/minecraft/network/protocol/Packet;"))
+    private void arclight$syncPositionBeforePairing(CallbackInfo ci) {
+        if (this.entity.isPassenger()) {
+            this.positionCodec.setBase(this.entity.trackingPosition());
+            this.wasRiding = true;
+        } else if (this.entity instanceof ServerPlayer) {
+            Vec3 base = this.positionCodec.getBase();
+            if (SectionPos.blockToSectionCoord(base.x()) != this.entity.chunkPosition().x()
+                || SectionPos.blockToSectionCoord(base.z()) != this.entity.chunkPosition().z()) {
+                this.bridge$onTeleport();
+            }
+        }
     }
 
     /**

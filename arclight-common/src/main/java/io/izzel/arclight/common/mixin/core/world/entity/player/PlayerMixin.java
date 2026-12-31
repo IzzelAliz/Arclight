@@ -438,7 +438,7 @@ public abstract class PlayerMixin extends LivingEntityMixin implements PlayerBri
     @Decorate(method = "causeExtraKnockback(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/world/entity/Entity;syncVelocity:Z"))
     private boolean arclight$velocityEvent(Entity entity, @Local(ordinal = -1) Vec3 deltaMovement) throws Throwable {
         boolean result = (boolean) DecorationOps.callsite().invoke(entity);
-        if (result) {
+        if (result && entity instanceof ServerPlayer) {
             org.bukkit.entity.Player player = (org.bukkit.entity.Player) entity.bridge$getBukkitEntity();
             org.bukkit.util.Vector velocity = CraftVector.toBukkit(deltaMovement);
 
@@ -454,9 +454,16 @@ public abstract class PlayerMixin extends LivingEntityMixin implements PlayerBri
         return result;
     }
 
-    @Inject(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;causeFoodExhaustion(F)V"))
-    private void arclight$foodExhaust(Entity entity, CallbackInfo ci) {
-        bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.ATTACK);
+    @Decorate(method = {"attack(Lnet/minecraft/world/entity/Entity;)V", "stabAttack(Lnet/minecraft/world/entity/EquipmentSlot;Lnet/minecraft/world/entity/Entity;FZZZ)Z"},
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;causeFoodExhaustion(F)V"), require = 2, allow = 2)
+    private void arclight$foodExhaust(net.minecraft.world.entity.player.Player player, float amount) throws Throwable {
+        float exhaustion = player.level().bridge$paperConfig().hunger.combatExhaustion;
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.ATTACK);
+        try {
+            DecorationOps.callsite().invoke(player, exhaustion);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
     @Inject(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;playServerSideSound(Lnet/minecraft/sounds/SoundEvent;)V"),
@@ -558,17 +565,14 @@ public abstract class PlayerMixin extends LivingEntityMixin implements PlayerBri
         }
     }
 
-    @Decorate(method = "causeFoodExhaustion", inject = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;addExhaustion(F)V"))
-    private void arclight$exhaustEvent(float amount) throws Throwable {
+    @Decorate(method = "causeFoodExhaustion(F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;addExhaustion(F)V"))
+    private void arclight$exhaustEvent(FoodData data, float amount) throws Throwable {
         EntityExhaustionEvent.ExhaustionReason reason = arclight$exhaustReason == null ? EntityExhaustionEvent.ExhaustionReason.UNKNOWN : arclight$exhaustReason;
         arclight$exhaustReason = null;
         EntityExhaustionEvent event = CraftEventFactory.callPlayerExhaustionEvent((net.minecraft.world.entity.player.Player) (Object) this, reason, amount);
-        if (event.isCancelled()) {
-            DecorationOps.cancel().invoke();
-            return;
+        if (!event.isCancelled()) {
+            DecorationOps.callsite().invoke(data, event.getExhaustion());
         }
-        amount = event.getExhaustion();
-        DecorationOps.blackhole().invoke(amount);
     }
 
     private EntityExhaustionEvent.ExhaustionReason arclight$exhaustReason;

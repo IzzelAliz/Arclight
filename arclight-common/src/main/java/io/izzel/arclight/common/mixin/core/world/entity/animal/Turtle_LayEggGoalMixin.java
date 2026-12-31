@@ -48,11 +48,13 @@ public abstract class Turtle_LayEggGoalMixin extends MoveToBlockGoal {
                 if (event.callEvent() && CraftEventFactory.callEntityChangeBlockEvent(this.turtle, this.blockPos.above(),
                     Blocks.TURTLE_EGG.defaultBlockState().setValue(TurtleEggBlock.EGGS, event.getEggCount()))) {
                     Level world = this.turtle.level();
-                    world.playSound(null, blockpos, net.minecraft.sounds.SoundEvents.TURTLE_LAY_EGG,
-                        net.minecraft.sounds.SoundSource.BLOCKS, 0.3F, 0.9F + world.getRandom().nextFloat() * 0.2F);
+                    if (!this.turtle.isSilent()) {
+                        world.playSound(null, blockpos, net.minecraft.sounds.SoundEvents.TURTLE_LAY_EGG,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 0.3F, 0.9F + world.getRandom().nextFloat() * 0.2F);
+                    }
                     BlockPos blockpos1 = this.blockPos.above();
                     BlockState blockstate = Blocks.TURTLE_EGG.defaultBlockState().setValue(TurtleEggBlock.EGGS, event.getEggCount());
-                    world.setBlock(blockpos1, blockstate, 3);
+                    world.setBlockAndUpdate(blockpos1, blockstate);
                     world.gameEvent(GameEvent.BLOCK_PLACE, blockpos1, GameEvent.Context.of(this.turtle, blockstate));
                 }
                 ((TurtleBridge) this.turtle).bridge$setHasEgg(false);

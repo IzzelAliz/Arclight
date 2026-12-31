@@ -45,7 +45,7 @@ public abstract class ItemStackMixin_Forge implements ItemStackBridge, IForgeIte
         at = @At(value = "INVOKE", remap = false, target = "Lnet/minecraftforge/common/ForgeHooks;onPlaceItemIntoWorld(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;"), require = 1, allow = 1)
     private InteractionResult arclight$signPlacement(UseOnContext context, Operation<InteractionResult> original) {
         return io.izzel.arclight.common.mod.util.TreeCapture.useOn(
-            (ItemStack) (Object) this, context, () -> ArclightEventFactory.useSignItem(context, original));
+            (ItemStack) (Object) this, context, () -> ArclightEventFactory.useItemOnBlock(context, original));
     }
 
     @Override

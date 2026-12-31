@@ -34,7 +34,8 @@ public abstract class ConversionTrackerMixin {
         if (mob instanceof Zombie zombie && zombie.drowningTracker == (Object) this) {
             transformReason = EntityTransformEvent.TransformReason.DROWNED;
             spawnReason = CreatureSpawnEvent.SpawnReason.DROWNED;
-        } else if (mob instanceof Skeleton skeleton && skeleton.freezingTracker == (Object) this) {
+        } else if ((mob instanceof Skeleton skeleton && skeleton.freezingTracker == (Object) this)
+            || (mob instanceof Zombie zombie && zombie.freezingTracker == (Object) this)) {
             transformReason = EntityTransformEvent.TransformReason.FROZEN;
             spawnReason = CreatureSpawnEvent.SpawnReason.FROZEN;
         }

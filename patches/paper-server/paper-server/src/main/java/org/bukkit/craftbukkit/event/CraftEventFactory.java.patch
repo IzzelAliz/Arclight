@@ -1,7 +1,7 @@
 diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java b/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
-@@ -5,13 +5,11 @@
+@@ -5,14 +5,12 @@
  import com.google.common.collect.Lists;
  import com.mojang.authlib.GameProfile;
  import com.mojang.datafixers.util.Either;
@@ -11,12 +11,13 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
 -import io.papermc.paper.connection.HorriblePlayerLoginEventHack;
 -import io.papermc.paper.connection.PlayerConnection;
  import io.papermc.paper.event.block.BlockLockCheckEvent;
+ import io.papermc.paper.event.block.JukeboxPlaylistAdvanceEvent;
  import io.papermc.paper.event.block.PaperBlockDispenseEvent;
 -import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
  import io.papermc.paper.event.entity.EntityIgniteEvent;
  import io.papermc.paper.event.entity.EntityLandEvent;
  import io.papermc.paper.event.entity.ItemTransportingEntitySortEvent;
-@@ -317,6 +315,7 @@
+@@ -320,6 +318,7 @@
      ) {
          PlayerBedFailEnterEvent.FailReason failReason = null;
          io.papermc.paper.block.bed.BedEnterProblem enterProblem = null;
@@ -24,7 +25,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
          Component errorMessage = sleepingProblem.message();
          if (sleepingProblem == net.minecraft.world.entity.player.Player.BedSleepingProblem.OTHER_PROBLEM) {
              failReason = PlayerBedFailEnterEvent.FailReason.OTHER_PROBLEM;
-@@ -330,10 +329,10 @@
+@@ -333,10 +332,10 @@
          } else if (sleepingProblem == net.minecraft.world.entity.player.Player.BedSleepingProblem.TOO_FAR_AWAY) {
              failReason = PlayerBedFailEnterEvent.FailReason.TOO_FAR_AWAY;
              enterProblem = io.papermc.paper.block.bed.BedEnterProblem.TOO_FAR_AWAY;
@@ -37,7 +38,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
          } else if (bedRule.canSleep() == net.minecraft.world.attribute.BedRule.Rule.NEVER) {
              failReason = PlayerBedFailEnterEvent.FailReason.NOT_POSSIBLE_HERE;
          } else if (bedRule.canSleep() == net.minecraft.world.attribute.BedRule.Rule.WHEN_DARK) {
-@@ -375,12 +374,13 @@
+@@ -378,12 +377,13 @@
      public static PlayerBedFailEnterEvent callPlayerBedFailEnterEvent(
          net.minecraft.world.entity.player.Player player, BlockPos bed, BedRule bedRule, net.minecraft.world.entity.player.Player.BedSleepingProblem bedSleepingProblem
      ) {
@@ -52,7 +53,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              actionPair.getSecond().errorMessage(),
              actionPair.getSecond());
          event.callEvent();
-@@ -393,6 +393,7 @@
+@@ -396,6 +396,7 @@
          com.mojang.datafixers.util.Pair<BedEnterResult, io.papermc.paper.block.bed.BedEnterActionImpl> bedEnterResult = nmsBedResult.mapBoth(sleepingProblem -> {
              BedEnterResult enterResult = null;
              io.papermc.paper.block.bed.BedEnterProblem enterProblem = null;
@@ -60,7 +61,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              Component errorMessage = sleepingProblem.message();
              if (sleepingProblem == net.minecraft.world.entity.player.Player.BedSleepingProblem.OTHER_PROBLEM) {
                  enterResult = BedEnterResult.OTHER_PROBLEM;
-@@ -406,10 +407,10 @@
+@@ -409,10 +410,10 @@
              } else if (sleepingProblem == net.minecraft.world.entity.player.Player.BedSleepingProblem.TOO_FAR_AWAY) {
                  enterResult = BedEnterResult.TOO_FAR_AWAY;
                  enterProblem = io.papermc.paper.block.bed.BedEnterProblem.TOO_FAR_AWAY;
@@ -73,7 +74,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              } else if (bedRule.canSleep() == net.minecraft.world.attribute.BedRule.Rule.NEVER) {
                  enterResult = BedEnterResult.NOT_POSSIBLE_HERE;
              } else if (bedRule.canSleep() == net.minecraft.world.attribute.BedRule.Rule.WHEN_DARK) {
-@@ -486,8 +487,15 @@
+@@ -489,8 +490,15 @@
          return event;
      }
  
@@ -90,7 +91,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
          Bukkit.getPluginManager().callEvent(tradeSelectEvent);
          return tradeSelectEvent;
      }
-@@ -761,18 +769,19 @@
+@@ -764,12 +772,12 @@
          if (event != null && (event.isCancelled() || entity.isRemoved())) {
              Entity vehicle = entity.getVehicle();
              if (vehicle != null) {
@@ -107,15 +108,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              return false;
          }
  
-         // Spigot start - SPIGOT-7523: Merge after spawn event and only merge if the event was not cancelled (gets checked above)
-         if (entity instanceof net.minecraft.world.entity.ExperienceOrb xp) {
--            double radius = level.spigotConfig.expMerge;
-+            io.izzel.arclight.common.bridge.core.world.level.WorldBridge world = level;
-+            double radius = world.bridge$spigotConfig().expMerge;
-             if (radius > 0) {
-                 // Paper start - Maximum exp value when merging; Whole section has been tweaked, see comments for specifics
-                 final long maxValue = level.paperConfig().entities.behavior.experienceMergeMaxValue;
-@@ -791,7 +800,7 @@
+@@ -794,7 +802,7 @@
                                  xp.setValue((int) maxValue);
                              } else {
                              xp.setValue(xp.getValue() + loopItem.getValue());
@@ -124,7 +117,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
                              } // Paper end - Maximum exp value when merging
                          }
                      }
-@@ -965,106 +974,23 @@
+@@ -968,106 +976,23 @@
          return false;
      }
  
@@ -247,7 +240,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
  
      private static EntityDamageEvent handleEntityDamageEvent(Entity entity, DamageSource source, Map<DamageModifier, Double> modifiers, Map<DamageModifier, Function<? super Double, Double>> modifierFunctions) {
          return handleEntityDamageEvent(entity, source, modifiers, modifierFunctions, false);
-@@ -1072,12 +998,13 @@
+@@ -1075,12 +1000,13 @@
  
      private static EntityDamageEvent handleEntityDamageEvent(Entity entity, DamageSource source, Map<DamageModifier, Double> modifiers, Map<DamageModifier, Function<? super Double, Double>> modifierFunctions, boolean cancelled) {
          CraftDamageSource bukkitDamageSource = new CraftDamageSource(source);
@@ -264,7 +257,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              } else if (source.is(DamageTypes.FIREWORKS) || source.is(DamageTypes.EXPLOSION) || source.is(DamageTypes.PLAYER_EXPLOSION)) { // look at relevant items in #is_explosion tag
                  cause = damager instanceof PrimedTnt ? DamageCause.BLOCK_EXPLOSION : DamageCause.ENTITY_EXPLOSION;
              } else if (damager instanceof net.minecraft.world.entity.projectile.Projectile) {
-@@ -1107,8 +1034,8 @@
+@@ -1110,8 +1036,8 @@
              return callEntityDamageEvent(source.eventBlockDamager(), source.causingBlockSnapshot(), entity, DamageCause.LAVA, bukkitDamageSource, modifiers, modifierFunctions, cancelled);
          } else if (source.eventBlockDamager() != null || source.causingBlockSnapshot() != null) {
              DamageCause cause;
@@ -275,7 +268,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              } else if (source.is(DamageTypes.CACTUS) || source.is(DamageTypes.SWEET_BERRY_BUSH) || source.is(DamageTypes.STALAGMITE) ||
                  source.is(DamageTypes.HOT_FLOOR) || source.is(DamageTypes.CAMPFIRE)) {
                  cause = DamageCause.CONTACT;
-@@ -1125,8 +1052,8 @@
+@@ -1128,8 +1054,8 @@
          }
  
          DamageCause cause;
@@ -286,7 +279,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
          } else if (source.is(DamageTypes.STARVE)) {
              cause = DamageCause.STARVATION;
          } else if (source.is(DamageTypes.WITHER)) {
-@@ -1406,6 +1333,7 @@
+@@ -1409,6 +1335,7 @@
      }
  
      public static com.mojang.datafixers.util.Pair<net.kyori.adventure.text.@Nullable Component, @Nullable AbstractContainerMenu> callInventoryOpenEventWithTitle(ServerPlayer player, AbstractContainerMenu container, boolean cancelled) {
@@ -294,7 +287,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
          container.startOpen(); // delegate start open logic to before InventoryOpenEvent is fired
          if (player.containerMenu != player.inventoryMenu) { // fire INVENTORY_CLOSE if one already open
              player.connection.handleContainerClose(new ServerboundContainerClosePacket(player.containerMenu.containerId), InventoryCloseEvent.Reason.OPEN_NEW); // Paper - Inventory close reason
-@@ -1425,6 +1353,11 @@
+@@ -1428,6 +1355,11 @@
          }
  
          return com.mojang.datafixers.util.Pair.of(event.titleOverride(), container); // Paper - Add titleOverride to InventoryOpenEvent
@@ -306,7 +299,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
      }
  
      public static ItemStack callPreCraftEvent(CraftingContainer matrix, Container resultInventory, ItemStack result, InventoryView lastCraftView, boolean isRepair) {
-@@ -1816,7 +1749,9 @@
+@@ -1819,7 +1751,9 @@
      public static boolean callFireworkExplodeEvent(FireworkRocketEntity firework) {
          FireworkExplodeEvent event = new FireworkExplodeEvent((Firework) firework.getBukkitEntity());
          if (!event.callEvent()) {
@@ -317,7 +310,16 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              return false;
          }
          return true;
-@@ -2041,6 +1976,10 @@
+@@ -1872,7 +1806,7 @@
+         final net.minecraft.world.item.trading.MerchantOffer offer = container.getActiveOffer();
+         final ItemStack result = container.getItem(2);
+         new io.papermc.paper.event.inventory.TradeResultUpdateEvent(
+-            menu.getBukkitView(),
++            (org.bukkit.inventory.view.MerchantView) menu.getBukkitView(),
+             offer == null ? null : offer.asBukkit(),
+             result.isEmpty() ? null : CraftItemStack.asBukkitMirror(result)
+         ).callEvent();
+@@ -2057,6 +1991,10 @@
      }
  
      public static void callRaidSpawnWaveEvent(Level level, Raid raid, net.minecraft.world.entity.raid.Raider leader, Set<net.minecraft.world.entity.raid.Raider> raiders) {
@@ -328,7 +330,18 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
          Raider bukkitLeader = (Raider) leader.getBukkitEntity();
          List<Raider> bukkitRaiders = new ArrayList<>(raiders.size());
          for (net.minecraft.world.entity.raid.Raider raider : raiders) {
-@@ -2357,29 +2296,6 @@
+@@ -2338,8 +2276,8 @@
+         if (!event.getItem().equals(craftItem)) {
+             // Chain to handler for new item
+             final ItemStack eventStack = CraftItemStack.asNMSCopy(event.getItem());
+-            if (pointer.behaviourLookup().changedDispenseBehaviour(dispensed, eventStack)) {
+-                return event.trackResult(DispenseBehavior.DispenseResult.redispense(eventStack));
++            if (io.izzel.arclight.common.mod.server.block.DispenserBlockHooks.changedBehavior(pointer, dispensed, eventStack)) {
++                return event.trackResult(io.izzel.arclight.common.mod.server.block.DispenserBlockHooks.redispense(pointer, eventStack));
+             }
+         }
+         return event;
+@@ -2367,29 +2305,6 @@
          return event;
      }
  
@@ -358,7 +371,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
      public static boolean callTransporterValidateTarget(final PathfinderMob mob, final Level level, final BlockPos transportItemTarget) {
          if (ItemTransportingEntityValidateTargetEvent.getHandlerList().getRegisteredListeners().length == 0) {
              return true; // No listeners, skip event creation
-@@ -2401,7 +2317,8 @@
+@@ -2425,7 +2340,8 @@
              if (!event.getValue().equals(valueStr)) {
                  value = rule.deserialize(event.getValue()).getOrThrow(); // should never throw value is checked in the event
              }
@@ -368,7 +381,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              return new GameRuleSetResult<>(value, false);
          } else {
              return new GameRuleSetResult<>(level.getGameRules().get(rule), true);
-@@ -2410,6 +2327,10 @@
+@@ -2434,6 +2350,10 @@
  
      public record GameRuleSetResult<T>(T value, boolean cancelled) {
  
@@ -379,7 +392,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
      }
  
      private static BlockLockCheckEvent LAST_BLOCK_LOCK_CHECK_EVENT = null;
-@@ -2431,7 +2352,7 @@
+@@ -2455,7 +2375,7 @@
              event.callEvent();
              if (event.getResult() == org.bukkit.event.Event.Result.ALLOW) {
                  return true;
@@ -388,7 +401,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
                  LAST_BLOCK_LOCK_CHECK_EVENT = event;
                  return false;
              }
-@@ -2465,10 +2386,14 @@
+@@ -2489,10 +2409,14 @@
  
          if (!event.callEvent()) {
              if (accessorToResync != null && player instanceof ServerPlayer serverPlayer) {
@@ -405,7 +418,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
              }
              return false;
          }
-@@ -2477,6 +2402,12 @@
+@@ -2501,6 +2425,12 @@
  
      public static ItemTransportingEntitySortEvent createItemTransportingEntitySortEvent(PathfinderMob mob, Container container) {
          return new ItemTransportingEntitySortEvent(mob.getBukkitEntity(), CraftItemStack.asBukkitCopy(mob.getMainHandItem()), new CraftInventory(container));
@@ -417,4 +430,4 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/event/CraftEventF
 +        return net.minecraft.network.syncher.SynchedEntityData.DataValue.create(accessor, data.get(accessor));
      }
  
-     public static ClockTimeSkipEvent createTimeSkipEvent(final CommandSourceStack source, final long skipAmount) {
+     public static ClockTimeSkipEvent createTimeSkipEvent(final CommandSourceStack source, final Holder<net.minecraft.world.clock.WorldClock> clock, final long skipAmount) {

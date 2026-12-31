@@ -33,7 +33,7 @@ public class CactusBlockMixin {
     // but before flower / ordinary cactus / age increment and Neo post.
     @Inject(method = "randomTick", at = @At(value = "CONSTANT", args = "intValue=8"), cancellable = true)
     private void arclight$cactusRate(BlockState state, ServerLevel level, BlockPos pos, RandomSource random, CallbackInfo ci) {
-        if (!arclight$allowCactus(((WorldBridge) level).bridge$spigotConfig().cactusModifier, random)) {
+        if (!arclight$allowCactus(((WorldBridge) level).bridge$paperConfig().growthModifiers.cactus, random)) {
             ci.cancel();
         }
     }

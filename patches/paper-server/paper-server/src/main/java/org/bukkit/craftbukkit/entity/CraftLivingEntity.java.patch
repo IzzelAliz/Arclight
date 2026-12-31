@@ -1,7 +1,14 @@
 diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java b/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
-@@ -136,7 +136,9 @@
+@@ -1,6 +1,5 @@
+ package org.bukkit.craftbukkit.entity;
+ 
+-import ca.spottedleaf.moonrise.common.util.TickThread;
+ import com.google.common.base.Preconditions;
+ import com.google.common.collect.Sets;
+ import io.papermc.paper.adventure.PaperAdventure;
+@@ -139,7 +138,9 @@
  
          // during world generation, we don't want to run logic for dropping items and xp
          if (this.getHandle().generation && health == 0) {
@@ -12,7 +19,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivin
              return;
          }
  
-@@ -273,13 +275,54 @@
+@@ -276,13 +277,54 @@
          return rayTrace == null ? null : new org.bukkit.util.RayTraceResult(org.bukkit.craftbukkit.util.CraftVector.toBukkit(rayTrace.getLocation()), rayTrace.getEntity().getBukkitEntity());
      }
  
@@ -69,7 +76,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivin
              if (rayTraceBlocks != null) {
                  net.minecraft.world.phys.Vec3 eye = getHandle().getEyePosition(1.0F);
                  if (eye.distanceToSqr(rayTraceBlocks.getLocation()) <= eye.distanceToSqr(rayTrace.getLocation())) {
-@@ -688,7 +731,7 @@
+@@ -694,7 +736,7 @@
              return false; // Return early if the distance is greater than 128 blocks
          }
  
@@ -78,7 +85,23 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivin
      }
  
      @Override
-@@ -1104,13 +1147,13 @@
+@@ -779,13 +821,13 @@
+ 
+     @Override
+     public AttributeInstance getAttribute(Attribute attribute) {
+-        TickThread.ensureTickThread(this.getHandleRaw(), "Cannot retrieve attributes asynchronously");
++        org.spigotmc.AsyncCatcher.catchOp("attribute retrieval");
+         return this.getHandle().craftAttributes.getAttribute(attribute);
+     }
+ 
+     @Override
+     public void registerAttribute(Attribute attribute) {
+-        TickThread.ensureTickThread(this.getHandleRaw(), "Cannot update attributes asynchronously");
++        org.spigotmc.AsyncCatcher.catchOp("attribute update");
+         this.getHandle().craftAttributes.registerAttribute(attribute);
+     }
+ 
+@@ -1099,13 +1141,13 @@
      @org.jetbrains.annotations.NotNull
      @Override
      public net.kyori.adventure.util.TriState getFrictionState() {
@@ -94,7 +117,7 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftLivin
      }
  
      @Override
-@@ -1130,7 +1173,7 @@
+@@ -1125,7 +1167,7 @@
  
      @Override
      public CombatTracker getCombatTracker() {

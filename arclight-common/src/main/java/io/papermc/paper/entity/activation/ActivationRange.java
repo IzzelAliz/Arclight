@@ -42,7 +42,7 @@ import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import org.spigotmc.SpigotWorldConfig;
+import io.papermc.paper.configuration.WorldConfiguration;
 import java.util.List;
 import java.util.Set;
 
@@ -64,27 +64,27 @@ public final class ActivationRange {
 
     private static int checkInactiveWakeup(final Entity entity) {
         final Level world = entity.level();
-        final SpigotWorldConfig config = ((WorldBridge) world).bridge$spigotConfig();
+        final var config = ((WorldBridge) world).bridge$paperConfig().entities.activationRange.wakeUpInactive;
         final long inactiveFor = currentTick(entity) - ((EntityBridge) entity).bridge$getActivatedTick();
         if (((EntityBridge) entity).bridge$getActivationType() == ActivationType.VILLAGER) {
-            if (inactiveFor > config.wakeUpInactiveVillagersEvery && ((WorldBridge) world).bridge$getWakeupInactiveVillagers() > 0) {
+            if (inactiveFor > config.villagersEvery && ((WorldBridge) world).bridge$getWakeupInactiveVillagers() > 0) {
                 ((WorldBridge) world).bridge$setWakeupInactiveVillagers(((WorldBridge) world).bridge$getWakeupInactiveVillagers() - 1);
-                return config.wakeUpInactiveVillagersFor;
+                return config.villagersFor;
             }
         } else if (((EntityBridge) entity).bridge$getActivationType() == ActivationType.ANIMAL) {
-            if (inactiveFor > config.wakeUpInactiveAnimalsEvery && ((WorldBridge) world).bridge$getWakeupInactiveAnimals() > 0) {
+            if (inactiveFor > config.animalsEvery && ((WorldBridge) world).bridge$getWakeupInactiveAnimals() > 0) {
                 ((WorldBridge) world).bridge$setWakeupInactiveAnimals(((WorldBridge) world).bridge$getWakeupInactiveAnimals() - 1);
-                return config.wakeUpInactiveAnimalsFor;
+                return config.animalsFor;
             }
         } else if (((EntityBridge) entity).bridge$getActivationType() == ActivationType.FLYING_MONSTER) {
-            if (inactiveFor > config.wakeUpInactiveFlyingEvery && ((WorldBridge) world).bridge$getWakeupInactiveFlying() > 0) {
+            if (inactiveFor > config.flyingMonstersEvery && ((WorldBridge) world).bridge$getWakeupInactiveFlying() > 0) {
                 ((WorldBridge) world).bridge$setWakeupInactiveFlying(((WorldBridge) world).bridge$getWakeupInactiveFlying() - 1);
-                return config.wakeUpInactiveFlyingFor;
+                return config.flyingMonstersFor;
             }
         } else if (((EntityBridge) entity).bridge$getActivationType() == ActivationType.MONSTER || ((EntityBridge) entity).bridge$getActivationType() == ActivationType.RAIDER) {
-            if (inactiveFor > config.wakeUpInactiveMonstersEvery && ((WorldBridge) world).bridge$getWakeupInactiveMonsters() > 0) {
+            if (inactiveFor > config.monstersEvery && ((WorldBridge) world).bridge$getWakeupInactiveMonsters() > 0) {
                 ((WorldBridge) world).bridge$setWakeupInactiveMonsters(((WorldBridge) world).bridge$getWakeupInactiveMonsters() - 1);
-                return config.wakeUpInactiveMonstersFor;
+                return config.monstersFor;
             }
         }
         return -1;
@@ -99,14 +99,14 @@ public final class ActivationRange {
      * @param config
      * @return boolean If it should always tick.
      */
-    public static boolean initializeEntityActivationState(final Entity entity, final SpigotWorldConfig config) {
-        return (((EntityBridge) entity).bridge$getActivationType() == ActivationType.MISC && config.miscActivationRange <= 0)
-            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.RAIDER && config.raiderActivationRange <= 0)
-            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.ANIMAL && config.animalActivationRange <= 0)
-            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.MONSTER && config.monsterActivationRange <= 0)
-            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.VILLAGER && config.villagerActivationRange <= 0)
-            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.WATER && config.waterActivationRange <= 0)
-            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.FLYING_MONSTER && config.flyingMonsterActivationRange <= 0)
+    public static boolean initializeEntityActivationState(final Entity entity, final WorldConfiguration.Entities.ActivationRange config) {
+        return (((EntityBridge) entity).bridge$getActivationType() == ActivationType.MISC && config.misc <= 0)
+            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.RAIDER && config.raiders <= 0)
+            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.ANIMAL && config.animals <= 0)
+            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.MONSTER && config.monsters <= 0)
+            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.VILLAGER && config.villagers <= 0)
+            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.WATER && config.water <= 0)
+            || (((EntityBridge) entity).bridge$getActivationType() == ActivationType.FLYING_MONSTER && config.flyingMonsters <= 0)
             || entity instanceof EyeOfEnder
             || entity instanceof Player
             || entity instanceof ThrowableProjectile
@@ -131,17 +131,19 @@ public final class ActivationRange {
      * @param world
      */
     public static void activateEntities(final Level world) {
-        final int miscActivationRange = ((WorldBridge) world).bridge$spigotConfig().miscActivationRange;
-        final int raiderActivationRange = ((WorldBridge) world).bridge$spigotConfig().raiderActivationRange;
-        final int animalActivationRange = ((WorldBridge) world).bridge$spigotConfig().animalActivationRange;
-        final int monsterActivationRange = ((WorldBridge) world).bridge$spigotConfig().monsterActivationRange;
-        final int waterActivationRange = ((WorldBridge) world).bridge$spigotConfig().waterActivationRange;
-        final int flyingActivationRange = ((WorldBridge) world).bridge$spigotConfig().flyingMonsterActivationRange;
-        final int villagerActivationRange = ((WorldBridge) world).bridge$spigotConfig().villagerActivationRange;
-        ((WorldBridge) world).bridge$setWakeupInactiveAnimals(Math.min(((WorldBridge) world).bridge$getWakeupInactiveAnimals() + 1, ((WorldBridge) world).bridge$spigotConfig().wakeUpInactiveAnimals));
-        ((WorldBridge) world).bridge$setWakeupInactiveVillagers(Math.min(((WorldBridge) world).bridge$getWakeupInactiveVillagers() + 1, ((WorldBridge) world).bridge$spigotConfig().wakeUpInactiveVillagers));
-        ((WorldBridge) world).bridge$setWakeupInactiveMonsters(Math.min(((WorldBridge) world).bridge$getWakeupInactiveMonsters() + 1, ((WorldBridge) world).bridge$spigotConfig().wakeUpInactiveMonsters));
-        ((WorldBridge) world).bridge$setWakeupInactiveFlying(Math.min(((WorldBridge) world).bridge$getWakeupInactiveFlying() + 1, ((WorldBridge) world).bridge$spigotConfig().wakeUpInactiveFlying));
+        final var paperConfig = ((WorldBridge) world).bridge$paperConfig();
+        final var config = paperConfig.entities.activationRange;
+        final int miscActivationRange = config.misc;
+        final int raiderActivationRange = config.raiders;
+        final int animalActivationRange = config.animals;
+        final int monsterActivationRange = config.monsters;
+        final int waterActivationRange = config.water;
+        final int flyingActivationRange = config.flyingMonsters;
+        final int villagerActivationRange = config.villagers;
+        ((WorldBridge) world).bridge$setWakeupInactiveAnimals(Math.min(((WorldBridge) world).bridge$getWakeupInactiveAnimals() + 1, config.wakeUpInactive.animalsMaxPerTick));
+        ((WorldBridge) world).bridge$setWakeupInactiveVillagers(Math.min(((WorldBridge) world).bridge$getWakeupInactiveVillagers() + 1, config.wakeUpInactive.villagersMaxPerTick));
+        ((WorldBridge) world).bridge$setWakeupInactiveMonsters(Math.min(((WorldBridge) world).bridge$getWakeupInactiveMonsters() + 1, config.wakeUpInactive.monstersMaxPerTick));
+        ((WorldBridge) world).bridge$setWakeupInactiveFlying(Math.min(((WorldBridge) world).bridge$getWakeupInactiveFlying() + 1, config.wakeUpInactive.flyingMonstersMaxPerTick));
 
         int maxRange = Math.max(monsterActivationRange, animalActivationRange);
         maxRange = Math.max(maxRange, raiderActivationRange);
@@ -149,11 +151,11 @@ public final class ActivationRange {
         maxRange = Math.max(maxRange, flyingActivationRange);
         maxRange = Math.max(maxRange, waterActivationRange);
         maxRange = Math.max(maxRange, villagerActivationRange);
-        maxRange = Math.min((((WorldBridge) world).bridge$spigotConfig().simulationDistance << 4) - 8, maxRange);
+        maxRange = Math.min((paperConfig.chunks.simulationDistance.or(world.getServer().getPlayerList().getSimulationDistance()) << 4) - 8, maxRange);
 
         for (final Player player : world.players()) {
             ((EntityBridge) player).bridge$setActivatedTick(((MinecraftServerBridge) world.getServer()).bridge$getCurrentTick());
-            if (((WorldBridge) world).bridge$spigotConfig().ignoreSpectatorActivation && player.isSpectator()) {
+            if (config.ignoreSpectators && player.isSpectator()) {
                 continue;
             }
 
@@ -204,7 +206,7 @@ public final class ActivationRange {
      * @return
      */
     public static int checkEntityImmunities(final Entity entity) { // return # of ticks to get immunity
-        final SpigotWorldConfig config = ((WorldBridge) entity.level()).bridge$spigotConfig();
+        final var config = ((WorldBridge) entity.level()).bridge$paperConfig().entities.activationRange;
         final int inactiveWakeUpImmunity = checkInactiveWakeup(entity);
         if (inactiveWakeUpImmunity > -1) {
             return inactiveWakeUpImmunity;

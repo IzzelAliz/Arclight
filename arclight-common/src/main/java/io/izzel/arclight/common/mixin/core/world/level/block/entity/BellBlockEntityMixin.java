@@ -12,16 +12,37 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.bukkit.entity.Raider;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Mixin(BellBlockEntity.class)
 public class BellBlockEntityMixin {
+
+    @Shadow private List<LivingEntity> nearbyEntities;
+    @Shadow private boolean resonating;
+
+    @Decorate(method = "tick", inject = true, at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
+        target = "Lnet/minecraft/world/level/block/entity/BellBlockEntity;shaking:Z", shift = At.Shift.AFTER), require = 1, allow = 1)
+    private static void arclight$stopShaking(@Local(ordinal = 0) BellBlockEntity entity) {
+        BellBlockEntityMixin bell = (BellBlockEntityMixin) (Object) entity;
+        if (!bell.resonating) {
+            bell.nearbyEntities = null;
+        }
+    }
+
+    @Decorate(method = "tick", inject = true, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/level/block/entity/BellBlockEntity$ResonationEndAction;run(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Ljava/util/List;)V", shift = At.Shift.AFTER), require = 1, allow = 1)
+    private static void arclight$endResonation(@Local(ordinal = 0) BellBlockEntity entity) {
+        ((BellBlockEntityMixin) (Object) entity).nearbyEntities = null;
+    }
 
     @Decorate(method = "makeRaidersGlow(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Ljava/util/List;)V", at = @At(value = "INVOKE", remap = false, target = "Ljava/util/stream/Stream;forEach(Ljava/util/function/Consumer;)V"), require = 1)
     private static void arclight$bellResonate(Stream<LivingEntity> instance, Consumer<? super LivingEntity> consumer,

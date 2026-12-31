@@ -119,6 +119,11 @@ public class BukkitOptionParser extends OptionParser {
             .defaultsTo(new File("spigot.yml"))
             .describedAs("Yml file");
 
+        acceptsAll(asList("paper", "paper-settings"), "Legacy Paper settings file")
+            .withRequiredArg().ofType(File.class).defaultsTo(new File("paper.yml"));
+        acceptsAll(asList("paper-dir", "paper-settings-directory"), "Paper settings directory")
+            .withRequiredArg().ofType(File.class).defaultsTo(new File(io.papermc.paper.configuration.PaperConfigurations.CONFIG_DIR));
+
         accepts("add-plugin", "Additional plugin jar to load")
             .withRequiredArg()
             .ofType(File.class)

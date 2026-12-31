@@ -74,6 +74,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.block.CraftBlock;
+import org.bukkit.craftbukkit.damage.CraftDamageSource;
 import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
@@ -87,7 +88,6 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleBlockCollisionEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.projectiles.ProjectileSource;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -148,7 +148,7 @@ public abstract class EntityMixin implements InternalEntityBridge, EntityBridge,
     @Inject(method = "<init>", at = @At("RETURN"))
     private void arclight$initActivation(EntityType<?> type, Level level, CallbackInfo ci) {
         this.defaultActivationState = level != null && io.papermc.paper.entity.activation.ActivationRange.initializeEntityActivationState(
-            (Entity) (Object) this, ((WorldBridge) level).bridge$spigotConfig());
+            (Entity) (Object) this, ((WorldBridge) level).bridge$paperConfig().entities.activationRange);
     }
 
 
@@ -208,6 +208,7 @@ public abstract class EntityMixin implements InternalEntityBridge, EntityBridge,
     }
     @Shadow public abstract SynchedEntityData getEntityData();
     @Shadow public void tick() {}
+    @Shadow public void startSeenByPlayer(ServerPlayer player) {}
     @Shadow public abstract AABB getBoundingBox();
     @Shadow public abstract BlockPos blockPosition();
     @Shadow public boolean onGround;
@@ -278,7 +279,6 @@ public abstract class EntityMixin implements InternalEntityBridge, EntityBridge,
     @Shadow public abstract int getPortalCooldown();
     @Shadow public abstract void checkBelowWorld();
     @Shadow protected abstract void setLevel(Level p_285201_);
-    @Shadow protected abstract void lerpPositionAndRotationStep(int p_298722_, double p_297490_, double p_300716_, double p_298684_, double p_300659_, double p_298926_);
     @Shadow protected abstract void reapplyPosition();
     @Shadow protected abstract void addAdditionalSaveData(ValueOutput p_20139_);
     @Shadow public abstract void saveWithoutId(ValueOutput p_20241_);
@@ -659,13 +659,11 @@ public abstract class EntityMixin implements InternalEntityBridge, EntityBridge,
         this.lastLavaContact = pos;
     }
 
-    @Decorate(method = "baseTick", at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/world/entity/Entity;isInLava()Z"))
-    private boolean arclight$resetLava(Entity instance) throws Throwable {
-        var ret = (boolean) DecorationOps.callsite().invoke(instance);
-        if (!ret) {
+    @Inject(method = "updateFluidInteraction()Z", at = @At("RETURN"))
+    private void arclight$resetLava(CallbackInfoReturnable<Boolean> cir) {
+        if (!this.isInLava()) {
             this.lastLavaContact = null;
         }
-        return ret;
     }
 
     @Decorate(method = "lavaIgnite", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;igniteForSeconds(F)V"))
@@ -708,24 +706,24 @@ public abstract class EntityMixin implements InternalEntityBridge, EntityBridge,
         setSecondsOnFire(tick, callEvent);
     }
 
-    @WrapMethod(method = "applyEffectsFromBlocks(Ljava/util/List;)V")
-    private void arclight$withArclightCaptures(List<?> movements, Operation<Void> original) {
+    @WrapMethod(method = "applyEffectsFromBlocks(Ljava/util/List;Z)V")
+    private void arclight$withArclightCaptures(List<?> movements, boolean accumulateFallDistance, Operation<Void> original) {
         ArclightCaptures.pushFireDurations();
         try {
-            original.call(movements);
+            original.call(movements, accumulateFallDistance);
         } finally {
             ArclightCaptures.popFireDurations();
         }
     }
 
-    @ModifyArg(method = "applyEffectsFromBlocks(Ljava/util/List;)V", index = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V"))
+    @ModifyArg(method = "applyEffectsFromBlocks(Ljava/util/List;Z)V", index = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V"))
     private BlockPos arclight$captureBlockWalk(BlockPos pos) {
         ArclightCaptures.captureDamageEventBlock(pos);
         return pos;
     }
 
-    @Inject(method = "applyEffectsFromBlocks(Ljava/util/List;)V", at = @At(value = "INVOKE", shift = At.Shift.AFTER, target = "Lnet/minecraft/world/level/block/Block;stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V"))
-    private void arclight$resetBlockWalk(List<?> movements, CallbackInfo ci) {
+    @Inject(method = "applyEffectsFromBlocks(Ljava/util/List;Z)V", at = @At(value = "INVOKE", shift = At.Shift.AFTER, target = "Lnet/minecraft/world/level/block/Block;stepOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/Entity;)V"))
+    private void arclight$resetBlockWalk(List<?> movements, boolean accumulateFallDistance, CallbackInfo ci) {
         ArclightCaptures.captureDamageEventBlock(null);
     }
 
@@ -1216,19 +1214,26 @@ public abstract class EntityMixin implements InternalEntityBridge, EntityBridge,
         // CraftBukkit end
     }
 
-    @Decorate(method = "thunderHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;igniteForSeconds(F)V"))
-    private void arclight$onStruckByLightning$EntityCombustByEntityEvent0(Entity entity, float f, ServerLevel level, LightningBolt lightning) throws Throwable {
-        final org.bukkit.entity.Entity thisBukkitEntity = this.getBukkitEntity();
-        final org.bukkit.entity.Entity stormBukkitEntity = lightning.bridge$getBukkitEntity();
-        final PluginManager pluginManager = Bukkit.getPluginManager();
-        // CraftBukkit start - Call a combust event when lightning strikes
-        EntityCombustByEntityEvent entityCombustEvent = new EntityCombustByEntityEvent(stormBukkitEntity, thisBukkitEntity, 8);
-        pluginManager.callEvent(entityCombustEvent);
-        if (entityCombustEvent.isCancelled()) {
+    @Decorate(method = "thunderHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;igniteForSeconds(F)V"), require = 1, allow = 1)
+    private void arclight$lightningIgnite(Entity entity, float seconds, ServerLevel level, LightningBolt lightning) throws Throwable {
+        var event = new EntityCombustByEntityEvent(lightning.bridge$getBukkitEntity(), this.getBukkitEntity(), seconds);
+        if (!event.callEvent()) {
+            entity.setRemainingFireTicks(this.remainingFireTicks - 1);
             return;
         }
-        DecorationOps.callsite().invoke(entity, entityCombustEvent.getDuration());
-        // CraftBukkit end
+        DecorationOps.callsite().invoke(entity, event.getDuration());
+    }
+
+    @Decorate(method = "thunderHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z"), require = 1, allow = 1)
+    private boolean arclight$lightningDamage(Entity entity, ServerLevel serverLevel, DamageSource source, float amount, ServerLevel level, LightningBolt lightning) throws Throwable {
+        DamageSource damageSource = ((DamageSourceBridge) source).bridge$customCausingEntity(lightning);
+        if (this.getBukkitEntity() instanceof Hanging hanging) {
+            var event = new HangingBreakByEntityEvent(hanging, lightning.bridge$getBukkitEntity(), new CraftDamageSource(damageSource));
+            if (!event.callEvent()) {
+                return false;
+            }
+        }
+        return (boolean) DecorationOps.callsite().invoke(entity, serverLevel, damageSource, amount);
     }
 
 

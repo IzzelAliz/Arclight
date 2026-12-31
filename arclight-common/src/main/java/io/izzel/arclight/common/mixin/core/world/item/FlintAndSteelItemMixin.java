@@ -6,7 +6,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.FlintAndSteelItem;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.Level;
 import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,15 +16,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FlintAndSteelItem.class)
 public class FlintAndSteelItemMixin {
 
-    @Inject(method = "useOn", cancellable = true, at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/world/level/Level;playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V"))
-    public void arclight$blockIgnite(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir) {
+    @Inject(method = "useOn", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;isClientSide()Z"), require = 1, allow = 1)
+    private void arclight$lightBlock(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir) {
+        arclight$blockIgnite(context, context.getClickedPos(), cir);
+    }
+
+    @Inject(method = "useOn", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/BaseFireBlock;getState(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"), require = 1, allow = 1)
+    private void arclight$placeFire(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir,
+                                    @com.llamalad7.mixinextras.sugar.Local(ordinal = 1) BlockPos relativePos) {
+        arclight$blockIgnite(context, relativePos, cir);
+    }
+
+    private static void arclight$blockIgnite(UseOnContext context, BlockPos pos, CallbackInfoReturnable<InteractionResult> cir) {
         if (!DistValidate.isValid(context)) return;
-        Player playerentity = context.getPlayer();
-        Level world = context.getLevel();
-        BlockPos blockpos = context.getClickedPos();
-        BlockPos blockpos1 = blockpos.relative(context.getClickedFace());
-        if (CraftEventFactory.callBlockIgniteEvent(world, blockpos1, BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL, playerentity).isCancelled()) {
-            context.getItemInHand().hurtAndBreak(1, playerentity, context.getHand().asEquipmentSlot());
+        Player player = context.getPlayer();
+        if (CraftEventFactory.callBlockIgniteEvent(context.getLevel(), pos, BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL, player).isCancelled()) {
+            context.getItemInHand().hurtAndBreak(1, player, context.getHand().asEquipmentSlot());
             cir.setReturnValue(InteractionResult.PASS);
         }
     }

@@ -35,8 +35,9 @@ public abstract class EntityMixin_Vanilla implements InternalEntityBridge, Entit
     @Unique private List<ItemEntity> arclight$capturedDrops;
 
     @Unique
-    public void arclight$startCaptureDrops() {
+    public List<ItemEntity> arclight$startCaptureDrops() {
         arclight$capturedDrops = new ArrayList<>();
+        return arclight$capturedDrops;
     }
 
     @Unique

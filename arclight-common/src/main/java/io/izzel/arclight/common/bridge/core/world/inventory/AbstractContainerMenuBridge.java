@@ -39,6 +39,18 @@ public interface AbstractContainerMenuBridge {
         throw new UnsupportedOperationException("Implemented by AbstractContainerMenuMixin");
     }
 
+    default void bridge$setValidator(java.util.function.Predicate<? super org.bukkit.entity.HumanEntity> validator) {
+        throw new UnsupportedOperationException("Implemented by AbstractContainerMenuMixin");
+    }
+
+    default boolean bridge$validateMenu(net.minecraft.world.entity.player.Player player) {
+        throw new UnsupportedOperationException("Implemented by AbstractContainerMenuMixin");
+    }
+
+    default boolean bridge$stillValidWithApi(net.minecraft.world.entity.player.Player player) {
+        return ((AbstractContainerMenu) this).stillValid(player) && this.bridge$validateMenu(player);
+    }
+
     default boolean bridge$isCheckReachable() {
         throw new UnsupportedOperationException("Implemented by AbstractContainerMenuMixin");
     }

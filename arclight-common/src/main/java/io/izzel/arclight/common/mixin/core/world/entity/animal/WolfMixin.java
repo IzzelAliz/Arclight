@@ -6,6 +6,7 @@ import io.izzel.arclight.common.bridge.core.world.inventory.AbstractContainerMen
 import io.izzel.arclight.common.mixin.core.world.entity.TamableAnimalMixin;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
+import io.izzel.arclight.mixin.Local;
 import io.papermc.paper.event.entity.EntityDyeEvent;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -38,9 +39,10 @@ public abstract class WolfMixin extends TamableAnimalMixin {
 
     @Shadow @Final private static EntityDataAccessor<Integer> DATA_COLLAR_COLOR;
 
-    @Decorate(method = "mobInteract(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/wolf/Wolf;setCollarColor(Lnet/minecraft/world/item/DyeColor;)V"), require = 1, allow = 1)
-    private void arclight$dyeCollar(Wolf wolf, DyeColor color, Player player, InteractionHand hand) throws Throwable {
+    @Decorate(method = "mobInteract(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;", inject = true,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/wolf/Wolf;level()Lnet/minecraft/world/level/Level;", ordinal = 0), require = 1, allow = 1)
+    private void arclight$dyeCollar(Player player, InteractionHand hand, @Local(ordinal = 0) DyeColor color) throws Throwable {
+        Wolf wolf = (Wolf) (Object) this;
         var event = new EntityDyeEvent(this.getBukkitEntity(), org.bukkit.DyeColor.getByWoolData((byte) color.getId()),
             (org.bukkit.entity.Player) ((PlayerBridge) player).bridge$getBukkitEntity());
         if (!event.callEvent()) {
@@ -57,7 +59,8 @@ public abstract class WolfMixin extends TamableAnimalMixin {
             // Match Paper's pre-setter correction of the client's predicted collar color.
             this.arclight$resyncCollar(wolf, player);
         }
-        DecorationOps.callsite().invoke(wolf, dyedColor);
+        color = dyedColor;
+        DecorationOps.blackhole().invoke(color);
     }
 
     @Unique

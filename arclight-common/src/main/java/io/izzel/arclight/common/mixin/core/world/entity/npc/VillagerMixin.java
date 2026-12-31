@@ -10,6 +10,7 @@ import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.SpawnUtil;
@@ -33,7 +34,6 @@ import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.VillagerReplenishTradeEvent;
 import org.slf4j.Logger;
-import org.spigotmc.SpigotConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -55,7 +55,7 @@ public abstract class VillagerMixin extends AbstractVillagerMixin implements Vil
         if (villager.getUnhappyCounter() > 0) villager.setUnhappyCounter(villager.getUnhappyCounter() - 1);
         if (this.aware && villager.isEffectiveAi()) {
             boolean previous = this.arclight$inactiveVillagerAi;
-            this.arclight$inactiveVillagerAi = !((WorldBridge) villager.level()).bridge$spigotConfig().tickInactiveVillagers;
+            this.arclight$inactiveVillagerAi = !((WorldBridge) villager.level()).bridge$paperConfig().entities.activationRange.tickInactiveVillagers;
             try {
                 this.customServerAiStep((ServerLevel) villager.level());
             } finally {
@@ -121,7 +121,7 @@ public abstract class VillagerMixin extends AbstractVillagerMixin implements Vil
 
     @Decorate(method = "die", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;info(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"))
     private void arclight$logVillagerDeaths(Logger instance, String s, Object o1, Object o2) throws Throwable {
-        if (!SpigotConfig.logVillagerDeaths) {
+        if (!GlobalConfiguration.get().logging.villagerDeaths) {
             return;
         }
         DecorationOps.callsite().invoke(instance, s, o1, o2);

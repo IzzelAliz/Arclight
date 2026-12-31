@@ -1,5 +1,3 @@
-diff --git a/paper-server/src/main/java/com/destroystokyo/paper/network/StandardPaperServerListPingEventImpl.java b/paper-server/src/main/java/com/destroystokyo/paper/network/StandardPaperServerListPingEventImpl.java
-index 5e89bad7231d0ec389f6be085943cc027485bd7a..3b47af0330d68ac1d73b40922c39869334aafb10 100644
 --- a/paper-server/src/main/java/com/destroystokyo/paper/network/StandardPaperServerListPingEventImpl.java
 +++ b/paper-server/src/main/java/com/destroystokyo/paper/network/StandardPaperServerListPingEventImpl.java
 @@ -1,6 +1,7 @@
@@ -10,16 +8,16 @@ index 5e89bad7231d0ec389f6be085943cc027485bd7a..3b47af0330d68ac1d73b40922c398693
  import io.papermc.paper.adventure.AdventureComponent;
  import java.util.ArrayList;
  import java.util.Collections;
-@@ -21,7 +22,7 @@ public final class StandardPaperServerListPingEventImpl extends PaperServerListP
+@@ -21,7 +22,7 @@
      private List<NameAndId> originalSample;
  
-     private StandardPaperServerListPingEventImpl(MinecraftServer server, Connection connection, ServerStatus ping) {
--        super(server, new PaperStatusClient(connection), ping.version().map(ServerStatus.Version::protocol).orElse(-1), server.server.getServerIcon());
-+        super(server, new PaperStatusClient(connection), ping.version().map(ServerStatus.Version::protocol).orElse(-1), ((io.izzel.arclight.common.bridge.core.server.MinecraftServerBridge) server).bridge$getServer().getServerIcon());
+     private StandardPaperServerListPingEventImpl(final MinecraftServer server, final Connection connection, final ServerStatus ping) {
+-        super(server, new PaperStatusClient(connection), ping.version().map(ServerStatus.Version::protocol).orElse(-1), server.server.getServerIcon(), ping.contact().orElse(null));
++        super(server, new PaperStatusClient(connection), ping.version().map(ServerStatus.Version::protocol).orElse(-1), ((io.izzel.arclight.common.bridge.core.server.MinecraftServerBridge) server).bridge$getServer().getServerIcon(), ping.contact().orElse(null));
          this.originalSample = ping.players().map(ServerStatus.Players::sample).orElse(null); // GH-1473 - pre-tick race condition NPE
      }
  
-@@ -63,9 +64,9 @@ public final class StandardPaperServerListPingEventImpl extends PaperServerListP
+@@ -63,9 +64,9 @@
          return profiles;
      }
  
@@ -31,12 +29,12 @@ index 5e89bad7231d0ec389f6be085943cc027485bd7a..3b47af0330d68ac1d73b40922c398693
  
          // Close connection immediately if event is cancelled
          if (event.isCancelled()) {
-@@ -96,7 +97,7 @@ public final class StandardPaperServerListPingEventImpl extends PaperServerListP
-         } else {
-             favicon = Optional.empty();
-         }
--        final ServerStatus ping = new ServerStatus(description, players, Optional.of(version), favicon, server.enforceSecureProfile());
-+        final ServerStatus ping = statusFactory.bridge$platform$createServerStatus(description, players, Optional.of(version), favicon, server.enforceSecureProfile());
+@@ -96,7 +97,7 @@
+         // Contact
+         final Optional<String> contact = Optional.ofNullable(event.getContact());
+ 
+-        final ServerStatus ping = new ServerStatus(description, players, Optional.of(version), favicon, server.enforceSecureProfile(), contact);
++        final ServerStatus ping = statusFactory.bridge$platform$createServerStatus(description, players, Optional.of(version), favicon, server.enforceSecureProfile(), contact);
  
          // Send response
          connection.send(new ClientboundStatusResponsePacket(ping));

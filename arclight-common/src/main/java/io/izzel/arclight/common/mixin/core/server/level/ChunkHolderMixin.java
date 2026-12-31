@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -33,6 +34,9 @@ public abstract class ChunkHolderMixin extends GenerationChunkHolder implements 
     @Shadow @Final private ShortSet[] changedBlocksPerSection;
     @Shadow @Final private LevelHeightAccessor levelHeightAccessor;
     @Shadow private int ticketLevel;
+    @Shadow @Final private ChunkHolder.LevelChangeListener onLevelChange;
+    @Shadow public abstract int getQueueLevel();
+    @Shadow private void setQueueLevel(int level) { throw new AssertionError(); }
     @Shadow public abstract CompletableFuture<ChunkResult<LevelChunk>> getFullChunkFuture();@Override @Accessor("oldTicketLevel") public abstract int bridge$getOldTicketLevel();
     // @formatter:on
 
@@ -41,6 +45,24 @@ public abstract class ChunkHolderMixin extends GenerationChunkHolder implements 
 
     public ChunkHolderMixin(ChunkPos chunkPos) {
         super(chunkPos);
+    }
+
+    @Unique private int arclight$urgentLoads;
+
+    @Override
+    public void bridge$setAsyncLoadUrgent(boolean urgent) {
+        // Reorder the native work, not the ticket level (which also controls chunk ticking).
+        int previous = this.arclight$urgentLoads;
+        this.arclight$urgentLoads += urgent ? 1 : -1;
+        if (previous == 0 || this.arclight$urgentLoads == 0) {
+            this.onLevelChange.onLevelChange(this.pos, this::getQueueLevel, urgent ? 0 : this.ticketLevel, this::setQueueLevel);
+        }
+    }
+
+    @ModifyArg(method = "updateFutures", index = 2, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/server/level/ChunkHolder$LevelChangeListener;onLevelChange(Lnet/minecraft/world/level/ChunkPos;Ljava/util/function/IntSupplier;ILjava/util/function/IntConsumer;)V"))
+    private int arclight$asyncLoadPriority(int level) {
+        return this.arclight$urgentLoads > 0 ? 0 : level;
     }
 
     public LevelChunk getFullChunkNow() {

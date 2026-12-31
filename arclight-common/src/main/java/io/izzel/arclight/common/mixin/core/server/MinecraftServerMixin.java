@@ -8,6 +8,8 @@ import io.izzel.arclight.common.bridge.bukkit.CraftServerBridge;
 import io.izzel.arclight.common.bridge.core.command.CommandSourceBridge;
 import io.izzel.arclight.common.bridge.core.entity.EntityBridge;
 import io.izzel.arclight.common.bridge.core.server.MinecraftServerBridge;
+import io.izzel.arclight.common.bridge.core.server.network.ServerCommonPacketListenerImplBridge;
+import io.izzel.arclight.common.bridge.core.world.level.GameRulesBridge;
 import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.bridge.core.world.level.entity.PersistentEntitySectionManagerBridge;
 import io.izzel.arclight.common.mod.ArclightConstants;
@@ -23,6 +25,7 @@ import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
 import io.papermc.paper.adventure.providers.ClickCallbackProviderImpl;
+import io.papermc.paper.configuration.GlobalConfiguration;
 import io.papermc.paper.threadedregions.EntityScheduler;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import joptsimple.OptionSet;
@@ -34,6 +37,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -45,9 +49,12 @@ import net.minecraft.server.WorldStem;
 import net.minecraft.server.level.ChunkLoadCounter;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.progress.LevelLoadListener;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.notifications.NotificationManager;
 import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.PlayerList;
+import net.minecraft.server.players.UserWhiteList;
 import net.minecraft.util.TimeSource;
 import net.minecraft.util.thread.ReentrantBlockableEventLoop;
 import net.minecraft.world.level.ChunkPos;
@@ -67,6 +74,7 @@ import org.bukkit.command.RemoteConsoleCommandSender;
 import org.bukkit.craftbukkit.CraftRegistry;
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.craftbukkit.scoreboard.CraftScoreboardManager;
+import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.event.world.WorldInitEvent;
 import org.bukkit.event.world.WorldLoadEvent;
@@ -81,6 +89,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
@@ -138,6 +148,25 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
     }
 
     public ConsoleCommandSender console;
+    public volatile io.papermc.paper.console.ConsoleCommandView consoleCommandView;
+
+    @Override
+    public void invalidateConsoleCommandTree() {
+        var view = this.consoleCommandView;
+        if (view != null) view.invalidateTree();
+    }
+
+    @Override
+    public void invalidateConsoleCommandData() {
+        var view = this.consoleCommandView;
+        if (view != null) view.invalidateData();
+    }
+
+    @Inject(method = "updateEffectiveRespawnData", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
+        target = "Lnet/minecraft/server/MinecraftServer;effectiveRespawnData:Lnet/minecraft/world/level/storage/LevelData$RespawnData;", shift = At.Shift.AFTER))
+    private void arclight$consoleSpawn(CallbackInfo ci) {
+        this.invalidateConsoleCommandData();
+    }
 
     public RemoteConsoleCommandSender remoteConsole;
 
@@ -157,7 +186,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "tickChildren", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/clock/ServerClockManager;tick()V"))
     private void arclight$tickWorldClocks(net.minecraft.world.clock.ServerClockManager global,
             com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
-        if (io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
+        if (GlobalConfiguration.get().time.affectsAllWorlds) {
             original.call(global);
         } else {
             for (ServerLevel level : ((MinecraftServer) (Object) this).getAllLevels()) {
@@ -259,11 +288,29 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    public void arclight$loadOptions(Thread p_236723_, LevelStorageSource.LevelStorageAccess p_236724_, PackRepository p_236725_, WorldStem worldStem, Optional<GameRules> gameRules, Proxy p_236727_, DataFixer p_236728_, Services p_236729_, LevelLoadListener p_236730_, boolean propagatesCrashes, NotificationManager notificationManager, CallbackInfo ci) {
+    public void arclight$loadOptions(Thread p_236723_, LevelStorageSource.LevelStorageAccess p_236724_, PackRepository p_236725_, WorldStem worldStem, Optional<GameRules> gameRules, Proxy p_236727_, DataFixer p_236728_, Services p_236729_, LevelLoadListener p_236730_, boolean propagatesCrashes, NotificationManager notificationManager, long minRekeyTimeMs, CallbackInfo ci) {
         this.options = ArclightCaptures.getBukkitOptions();
         this.vanillaCommandDispatcher = worldStem.dataPackResources().getCommands();
         this.worldLoaderContext = ArclightCaptures.getDataLoadContext();
         ArclightServer.setMinecraftServer((MinecraftServer) (Object) this);
+    }
+
+    @ModifyArg(method = "buildPlayerStatus()Lnet/minecraft/network/protocol/status/ServerStatus$Players;",
+        at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I"), index = 1, require = 1, allow = 1)
+    private int arclight$playerSampleCount(int limit) {
+        return GlobalConfiguration.get().players.sampleCount;
+    }
+
+    @Decorate(method = "kickUnlistedPlayers()V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/server/players/UserWhiteList;isWhiteListed(Lnet/minecraft/server/players/NameAndId;)Z"))
+    private boolean arclight$keepWhitelistedOrOp(UserWhiteList list, NameAndId profile) throws Throwable {
+        return (boolean) DecorationOps.callsite().invoke(list, profile) || this.playerList.isOp(profile);
+    }
+
+    @Redirect(method = "kickUnlistedPlayers()V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;disconnect(Lnet/minecraft/network/chat/Component;)V"), require = 1, allow = 1)
+    private void arclight$whitelistKick(ServerGamePacketListenerImpl listener, Component reason) {
+        ((ServerCommonPacketListenerImplBridge) listener).disconnect(GlobalConfiguration.get().messages.kick.whitelist, PlayerKickEvent.Cause.WHITELIST);
     }
 
     @Decorate(method = "runServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;buildServerStatus()Lnet/minecraft/network/protocol/status/ServerStatus;"))
@@ -286,13 +333,6 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
             this.arclight$tpsTickSection = curTime;
         }
         currentTick = (int) (System.currentTimeMillis() / 50);
-    }
-
-    @Decorate(method = "runServer", at = @At(value = "INVOKE", remap = false, target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"))
-    private void arclight$warnOnLoad(Logger instance, String s, Object o, Object o2) throws Throwable {
-        if (server.getWarnOnOverload()) {
-            DecorationOps.callsite().invoke(instance, s, o, o2);
-        }
     }
 
     @Inject(method = "runServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;onServerExit()V"))
@@ -350,6 +390,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
         this.server.enablePlugins(PluginLoadOrder.POSTWORLD);
         this.bridge$forge$lockRegistries();
         this.server.getPluginManager().callEvent(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+        if (this.consoleCommandView != null) this.consoleCommandView.build();
     }
 
     private void executeModerately() {
@@ -370,7 +411,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
         if (this.forceTicks) cir.setReturnValue(true);
     }
 
-    @Inject(method = "createLevels", at = @At(value = "NEW", ordinal = 0, target = "(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/storage/ServerLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;ZJLjava/util/List;Z)Lnet/minecraft/server/level/ServerLevel;"))
+    @Inject(method = "createLevels", at = @At(value = "NEW", ordinal = 0, target = "(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/storage/ServerLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;Ljava/util/List;Z)Lnet/minecraft/server/level/ServerLevel;"))
     private void arclight$registerEnv(CallbackInfo ci) {
         BukkitRegistry.registerEnvironments(this.registryAccess().lookupOrThrow(Registries.LEVEL_STEM));
     }
@@ -426,10 +467,13 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
     @Unique
     private void arclight$setupWorldDebugLevel(WorldData data, ServerLevel level) {
         // Match CraftBukkit's world-local debug setup without replacing the native helper.
-        data.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL);
+        data.setDifficulty(net.minecraft.world.Difficulty.NORMAL);
         data.setDifficultyLocked(true);
-        ((io.izzel.arclight.common.bridge.core.world.level.GameRulesBridge) level.getGameRules())
-            .bridge$setWorldRule(GameRules.ADVANCE_WEATHER, false, level);
+        var rules = (GameRulesBridge) level.getGameRules();
+        rules.bridge$setWorldRule(GameRules.ADVANCE_WEATHER, false, level);
+        rules.bridge$setWorldRule(GameRules.ADVANCE_TIME, false, level);
+        rules.bridge$setWorldRule(GameRules.SPAWN_WANDERING_TRADERS, false, level);
+        rules.bridge$setWorldRule(GameRules.TNT_EXPLODES, false, level);
         level.clockManager().moveToTimeMarker(
             this.registryAccess().getOrThrow(net.minecraft.world.clock.WorldClocks.OVERWORLD),
             net.minecraft.world.clock.ClockTimeMarkers.NOON);
@@ -513,6 +557,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
     // bukkit callbacks
     public void addLevel(ServerLevel level) {
         this.levels.put(level.dimension(), level);
+        this.invalidateConsoleCommandData();
         this.arclight$onServerLoad(level);
         this.bridge$forge$markLevelsDirty();
     }
@@ -521,6 +566,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
         if (!this.levels.remove(level.dimension(), level)) {
             return;
         }
+        this.invalidateConsoleCommandData();
         Throwable failure = null;
         try {
             this.arclight$onServerUnload(level);
@@ -616,6 +662,7 @@ public abstract class MinecraftServerMixin extends ReentrantBlockableEventLoop<T
     @Inject(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/WorldData;setDataConfiguration(Lnet/minecraft/world/level/WorldDataConfiguration;)V"))
     private void arclight$syncCommand(CallbackInfo ci) {
         this.server.syncCommands();
+        this.invalidateConsoleCommandTree();
     }
 
     @Inject(method = "getServerModName", remap = false, cancellable = true, at = @At("RETURN"))

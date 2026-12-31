@@ -3,7 +3,6 @@ package io.izzel.arclight.common.bridge.core.network;
 import com.mojang.authlib.properties.Property;
 import io.izzel.arclight.common.mod.util.ConnectionCookieRequests;
 import io.izzel.arclight.common.mod.util.ConnectionResourcePackCallbacks;
-import org.jetbrains.annotations.Nullable;
 
 import java.net.SocketAddress;
 import java.util.UUID;
@@ -22,11 +21,6 @@ public interface ConnectionBridge {
     org.bukkit.event.player.PlayerResourcePackStatusEvent.Status bridge$getResourcePackStatus();
 
     void bridge$setResourcePackStatus(org.bukkit.event.player.PlayerResourcePackStatusEvent.Status status);
-
-    @Nullable
-    String bridge$getClientBrandName();
-
-    void bridge$setClientBrandName(@Nullable String brand);
 
     ConnectionCookieRequests bridge$getCookieRequests();
 

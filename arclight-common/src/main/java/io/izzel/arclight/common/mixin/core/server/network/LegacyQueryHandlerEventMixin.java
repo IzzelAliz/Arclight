@@ -9,9 +9,11 @@ import io.izzel.arclight.mixin.DecorationOps;
 import io.izzel.arclight.mixin.Local;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
+import net.minecraft.network.ServerConnectionDetails;
 import net.minecraft.server.ServerInfo;
 import net.minecraft.server.network.LegacyProtocolUtils;
 import net.minecraft.server.network.LegacyQueryHandler;
+import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -33,25 +35,40 @@ public abstract class LegacyQueryHandlerEventMixin {
     }
 
     @Decorate(method = "channelRead(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/LegacyQueryHandler;readCustomPayloadPacket(Lio/netty/buffer/ByteBuf;)Z"),
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/LegacyQueryHandler;readCustomPayloadPacket(Lio/netty/buffer/ByteBuf;)Lnet/minecraft/network/ServerConnectionDetails;"),
         require = 1, allow = 1)
-    private boolean arclight$legacyClientDetails(ByteBuf input,
+    private ServerConnectionDetails arclight$legacyClientDetails(ByteBuf input,
                                                 @Local(allocate = "arclightLegacyProtocol") int protocol,
                                                 @Local(allocate = "arclightLegacyVirtualHost") InetSocketAddress virtualHost) throws Throwable {
         int start = input.readerIndex();
-        boolean valid = (boolean) DecorationOps.callsite().invoke(input);
-        if (valid) {
+        ServerConnectionDetails details = (ServerConnectionDetails) DecorationOps.callsite().invoke(input);
+        if (details != null) {
             // Inspect only an accepted native request, without advancing its reader index or changing validation.
             ByteBuf request = input.duplicate().readerIndex(start);
             request.readUnsignedByte();
             LegacyProtocolUtils.readLegacyString(request);
             request.readUnsignedShort();
             protocol = request.readUnsignedByte();
-            String hostname = LegacyProtocolUtils.readLegacyString(request);
-            virtualHost = PaperNetworkClient.prepareVirtualHost(hostname, request.readInt());
+            virtualHost = PaperNetworkClient.prepareVirtualHost(details.host(), details.port());
             DecorationOps.blackhole().invoke(protocol, virtualHost);
         }
-        return valid;
+        return details;
+    }
+
+    @Decorate(method = "channelRead(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V",
+        at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;debug(Ljava/lang/String;Ljava/lang/Object;)V", remap = false),
+        require = 2, allow = 2)
+    private void arclight$legacyPingLog(Logger logger, String message, Object address) throws Throwable {
+        Object remote = ArclightServer.getMinecraftServer().logIPs() ? address : "<ip address withheld>";
+        DecorationOps.callsite().invoke(logger, message, remote);
+    }
+
+    @Decorate(method = "channelRead(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V",
+        at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;debug(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V", remap = false),
+        require = 1, allow = 1)
+    private void arclight$legacyPingHostLog(Logger logger, String message, Object address, Object details) throws Throwable {
+        Object remote = ArclightServer.getMinecraftServer().logIPs() ? address : "<ip address withheld>";
+        DecorationOps.callsite().invoke(logger, "Ping: (1.6) from {}", remote, (Object) null);
     }
 
     @SuppressWarnings("deprecation")
@@ -63,7 +80,7 @@ public abstract class LegacyQueryHandlerEventMixin {
                                                @Local(allocate = "arclightLegacyPingCancelled") boolean cancelled) throws Throwable {
         String original = (String) DecorationOps.callsite().invoke(server);
         PaperServerListPingEvent event = PaperLegacyStatusClient.processRequest(ArclightServer.getMinecraftServer(),
-            (InetSocketAddress) ctx.channel().remoteAddress(), 39, null);
+            ctx.channel().remoteAddress(), 39, null);
         cancelled = event == null;
         DecorationOps.blackhole().invoke(cancelled);
         if (cancelled) {
@@ -86,18 +103,16 @@ public abstract class LegacyQueryHandlerEventMixin {
         String original = (String) DecorationOps.callsite().invoke(server);
         boolean pingHost = protocol != 0;
         PaperServerListPingEvent event = PaperLegacyStatusClient.processRequest(ArclightServer.getMinecraftServer(),
-            (InetSocketAddress) ctx.channel().remoteAddress(), pingHost ? protocol : 127, virtualHost);
+            ctx.channel().remoteAddress(), pingHost ? protocol : LegacyProtocolUtils.FAKE_PROTOCOL_VERSION, virtualHost);
         cancelled = event == null;
         DecorationOps.blackhole().invoke(cancelled);
         if (cancelled) {
             ctx.close();
             return original;
         }
-        // Retain Paper's native version for 1.4-1.5 and event version for PingHost.
-        // Retain Paper's raw MOTD for 1.4-1.5 and first-line MOTD for PingHost.
         return String.format(Locale.ROOT, "§1\u0000%d\u0000%s\u0000%s\u0000%d\u0000%d",
-            event.getProtocolVersion(), pingHost ? event.getVersion() : server.getServerVersion(),
-            pingHost ? PaperLegacyStatusClient.getMotd(event) : event.getMotd(),
+            event.getProtocolVersion(), event.getVersion(),
+            PaperLegacyStatusClient.getMotd(event),
             event.getNumPlayers(), event.getMaxPlayers());
     }
 

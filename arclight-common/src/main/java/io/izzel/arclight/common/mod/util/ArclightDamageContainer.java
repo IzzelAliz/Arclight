@@ -16,6 +16,10 @@ public class ArclightDamageContainer {
         return bukkit;
     }
 
+    public boolean hasBlockingOverride() {
+        return bukkit.getDamage(EntityDamageEvent.DamageModifier.BLOCKING) != bukkit.getOriginalDamage(EntityDamageEvent.DamageModifier.BLOCKING);
+    }
+
     public float getCurrentDamage() {
         return currentDamage;
     }

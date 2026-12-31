@@ -4,12 +4,14 @@ import com.mojang.authlib.properties.Property;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import io.izzel.arclight.common.bridge.core.network.ConnectionBridge;
+import io.izzel.arclight.common.mod.inventory.InventoryPacketTooLargeException;
 import io.izzel.arclight.common.mod.util.ConnectionCookieRequests;
 import io.izzel.arclight.common.mod.util.ConnectionResourcePackCallbacks;
 import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.network.ProtocolSwapHandler;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.objectweb.asm.Opcodes;
@@ -28,6 +30,21 @@ import java.util.function.Consumer;
 public class ConnectionMixin implements ConnectionBridge {
 
     @Shadow public boolean disconnectionHandled;
+
+    @Inject(method = "exceptionCaught(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Throwable;)V", at = @At("HEAD"), cancellable = true, require = 1, allow = 1)
+    private void arclight$resendInventoryPacket(ChannelHandlerContext ctx, Throwable cause, CallbackInfo ci) {
+        if (cause instanceof InventoryPacketTooLargeException oversized
+            && (oversized.resend((Connection) (Object) this) || oversized.getPacket().isSkippable())) {
+            ProtocolSwapHandler.handleOutboundTerminalPacket(ctx, oversized.getPacket());
+            ci.cancel();
+        }
+    }
+
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "exceptionCaught", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Ljava/lang/String;valueOf(Ljava/lang/Object;)Ljava/lang/String;"))
+    private String arclight$limitException(String message) {
+        return org.apache.commons.lang3.StringUtils.abbreviate(message, 512);
+    }
     @Shadow public io.netty.channel.Channel channel;
 
     @Override
@@ -67,19 +84,6 @@ public class ConnectionMixin implements ConnectionBridge {
     @Override
     public void bridge$setResourcePackStatus(org.bukkit.event.player.PlayerResourcePackStatusEvent.Status status) {
         this.resourcePackStatus = status;
-    }
-
-    @Unique private volatile @Nullable String arclight$clientBrandName;
-
-    @Override
-    @Nullable
-    public String bridge$getClientBrandName() {
-        return this.arclight$clientBrandName;
-    }
-
-    @Override
-    public void bridge$setClientBrandName(@Nullable String brand) {
-        this.arclight$clientBrandName = brand;
     }
 
     @Unique private final ConnectionCookieRequests arclight$cookieRequests = new ConnectionCookieRequests();
@@ -139,12 +143,12 @@ public class ConnectionMixin implements ConnectionBridge {
         this.arclight$cookieRequests.close();
     }
 
-    @Inject(method = "handleDisconnection", at = @At(value = "FIELD", target = "Lnet/minecraft/network/Connection;disconnectionHandled:Z", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+    @Inject(method = "handleDisconnection(Z)V", at = @At(value = "FIELD", target = "Lnet/minecraft/network/Connection;disconnectionHandled:Z", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER))
     private void arclight$markFirstDisconnection(CallbackInfo ci, @Share("arclight$firstDisconnection") LocalBooleanRef firstDisconnection) {
         firstDisconnection.set(true);
     }
 
-    @Inject(method = "handleDisconnection", at = @At("RETURN"))
+    @Inject(method = "handleDisconnection(Z)V", at = @At("RETURN"))
     private void arclight$clearDisconnectedQueue(CallbackInfo ci, @Share("arclight$firstDisconnection") LocalBooleanRef firstDisconnection) {
         // Only the first closed branch's normal tail; exceptions retain the queue.
         if (firstDisconnection.get()) {
@@ -152,7 +156,7 @@ public class ConnectionMixin implements ConnectionBridge {
         }
     }
 
-    @Inject(method = "handleDisconnection", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "handleDisconnection(Z)V", at = @At("HEAD"), cancellable = true)
     private void arclight$noDisconnectTwiceWarn(CallbackInfo ci) {
         if (disconnectionHandled) {
             ci.cancel();

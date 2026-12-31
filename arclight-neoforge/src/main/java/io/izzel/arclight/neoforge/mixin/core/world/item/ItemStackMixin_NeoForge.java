@@ -48,7 +48,7 @@ public abstract class ItemStackMixin_NeoForge implements ItemStackBridge, IItemS
     private InteractionResult arclight$signPlacement(UseOnContext context, Operation<InteractionResult> original) {
         // Neo's phase-event cancellation returns before this call; native placement veto returns FAIL.
         return io.izzel.arclight.common.mod.util.TreeCapture.useOn(
-            (ItemStack) (Object) this, context, () -> ArclightEventFactory.useSignItem(context, original));
+            (ItemStack) (Object) this, context, () -> ArclightEventFactory.useItemOnBlock(context, original));
     }
 
     @Override

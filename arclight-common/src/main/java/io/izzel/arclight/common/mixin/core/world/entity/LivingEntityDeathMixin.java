@@ -3,16 +3,22 @@ package io.izzel.arclight.common.mixin.core.world.entity;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.izzel.arclight.common.bridge.core.world.entity.DeathEventBridge;
+import io.izzel.arclight.common.bridge.core.world.entity.monster.CreeperBridge;
 import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import org.bukkit.craftbukkit.CraftSound;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,6 +41,8 @@ public abstract class LivingEntityDeathMixin implements DeathEventBridge {
     @Unique private boolean silentDeath; // Paper added
     @Unique private boolean arclight$fullDeathSound;
     @Unique private boolean arclight$deathLootMoved;
+    @Unique private List<ItemEntity> arclight$skulls;
+    @Unique private Creeper arclight$skullSource;
     @Unique private final List<Runnable> arclight$deathChanges = new ArrayList<>();
 
     @Override
@@ -46,6 +54,44 @@ public abstract class LivingEntityDeathMixin implements DeathEventBridge {
     @Override
     public boolean bridge$deathCancelled() {
         return this.arclight$deathEvent != null && this.arclight$deathEvent.isCancelled();
+    }
+
+    @Override
+    public boolean bridge$deathLootMoved() {
+        return this.arclight$deathLootMoved;
+    }
+
+    @Override
+    public void bridge$collectSkulls(ServerLevel level, DamageSource source, Collection<ItemEntity> drops) {
+        if (!this.arclight$deathLootMoved || !(source.getEntity() instanceof Creeper creeper)
+                || !((CreeperBridge) creeper).bridge$canDropSkull(level)) return;
+        LivingEntity victim = (LivingEntity) (Object) this;
+        this.arclight$skullSource = creeper;
+        List<ItemEntity> skulls = this.arclight$skulls = new ArrayList<>();
+        victim.dropFromLootTable(level, source, false, BuiltInLootTables.CHARGED_CREEPER, stack -> {
+            if (stack.isEmpty() || stack.isBroken()) return;
+            ItemEntity item = new ItemEntity(level, victim.getX(), victim.getY(), victim.getZ(), stack);
+            item.setDefaultPickUpDelay();
+            skulls.add(item);
+            drops.add(item);
+        });
+    }
+
+    @Override
+    public Consumer<ItemEntity> bridge$deliverDeathDrops(Consumer<ItemEntity> action) {
+        List<ItemEntity> skulls = this.arclight$skulls;
+        if (skulls == null || skulls.isEmpty()) return action;
+        CreeperDeathAccessor creeper = (CreeperDeathAccessor) this.arclight$skullSource;
+        return item -> {
+            action.accept(item);
+            // Only a retained original drop consumes the creeper's one skull.
+            for (ItemEntity skull : skulls) {
+                if (skull == item) {
+                    creeper.arclight$droppedSkulls(true);
+                    break;
+                }
+            }
+        };
     }
 
     @Override
@@ -128,12 +174,13 @@ public abstract class LivingEntityDeathMixin implements DeathEventBridge {
         this.bridge$resetDeathEvent();
         this.dead = true;
         this.arclight$deathLootMoved = true;
-        if (source.getEntity() instanceof net.minecraft.world.entity.monster.Creeper creeper) creeper.killedEntity(level, self, source);
-        this.dropAllDeathLoot(level, source);
+        try {
+            this.dropAllDeathLoot(level, source);
+        } finally {
+            this.arclight$skulls = null;
+            this.arclight$skullSource = null;
+        }
         if (this.bridge$deathCancelled()) {
-            if (source.getEntity() instanceof net.minecraft.world.entity.monster.Creeper creeper) {
-                ((CreeperDeathAccessor) creeper).arclight$droppedSkulls(false);
-            }
             this.arclight$deathLootMoved = false;
             DecorationOps.cancel().invoke();
             return;
@@ -148,12 +195,6 @@ public abstract class LivingEntityDeathMixin implements DeathEventBridge {
     @Decorate(method = "die", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;awardKillScore(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;)V"))
     private void arclight$alreadyAwarded(LivingEntity killer, Entity victim, DamageSource source) throws Throwable {
         if (!this.arclight$deathLootMoved) DecorationOps.callsite().invoke(killer, victim, source);
-    }
-
-    @Decorate(method = "die", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;killedEntity(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)Z"))
-    private boolean arclight$acceptedKill(Entity killer, ServerLevel level, LivingEntity victim, DamageSource source) throws Throwable {
-        boolean killed = (boolean) DecorationOps.callsite().invoke(killer, level, victim, source);
-        return true;
     }
 
     @WrapOperation(method = "die", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;stopUsingItem()V"))

@@ -21,7 +21,7 @@ allprojects {
     }
 
     ext {
-        versionName = 'celestialspring'
+        versionName = 'jadewell'
         gitHash = getGitHash()
         supportedPlatforms = ['forge', 'neoforge', 'fabric']
         commonProject = project(':arclight-common')

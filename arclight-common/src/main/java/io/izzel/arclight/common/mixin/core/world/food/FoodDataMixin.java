@@ -1,7 +1,6 @@
 package io.izzel.arclight.common.mixin.core.world.food;
 
 import io.izzel.arclight.common.bridge.core.world.entity.LivingEntityBridge;
-import io.izzel.arclight.common.bridge.core.world.entity.player.PlayerBridge;
 import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import io.izzel.arclight.common.bridge.core.world.food.FoodDataBridge;
 import io.izzel.arclight.common.mod.mixins.annotation.CreateConstructor;
@@ -10,7 +9,6 @@ import io.izzel.arclight.mixin.Decorate;
 import io.izzel.arclight.mixin.DecorationOps;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
@@ -24,6 +22,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -111,7 +110,7 @@ public abstract class FoodDataMixin implements FoodDataBridge {
         this.arclight$eatStack = null;
         int deltaFoodLevel = foodLevelIn;
         if (this.entityhuman != null && stack != null) {
-            int newFoodLevel = Mth.clamp(this.foodLevel + foodLevelIn, 0, 20);
+            int newFoodLevel = Math.clamp(this.foodLevel + foodLevelIn, 0, 20);
             FoodLevelChangeEvent event = CraftEventFactory.callFoodLevelChangeEvent(this.entityhuman, newFoodLevel, stack);
             if (event.isCancelled()) {
                 return;
@@ -132,13 +131,39 @@ public abstract class FoodDataMixin implements FoodDataBridge {
         return result;
     }
 
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;heal(F)V"))
-    public void arclight$heal(ServerPlayer player, CallbackInfo ci) {
-        if (entityhuman == null) {
-            entityhuman = player;
-        }
+    @Inject(method = "tick", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/server/level/ServerPlayer;healNaturally(F)V"), require = 1)
+    private void arclight$fastHeal(ServerPlayer player, CallbackInfo ci) {
+        if (this.entityhuman == null) this.entityhuman = player;
+        ((LivingEntityBridge) player).bridge$pushHealReason(EntityRegainHealthEvent.RegainReason.SATIATED, true);
+    }
+
+    @Inject(method = "tick", at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lnet/minecraft/server/level/ServerPlayer;healNaturally(F)V"), require = 1)
+    private void arclight$heal(ServerPlayer player, CallbackInfo ci) {
+        if (this.entityhuman == null) this.entityhuman = player;
         ((LivingEntityBridge) player).bridge$pushHealReason(EntityRegainHealthEvent.RegainReason.SATIATED);
-        ((PlayerBridge) player).bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.REGEN);
+    }
+
+    @Redirect(method = "tick", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/world/food/FoodData;addExhaustion(F)V"), require = 1)
+    private void arclight$fastRegenExhaustion(FoodData data, float amount, ServerPlayer player) {
+        arclight$regenExhaustion(player, amount);
+    }
+
+    @Redirect(method = "tick", at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lnet/minecraft/world/food/FoodData;addExhaustion(F)V"), require = 1)
+    private void arclight$normalRegenExhaustion(FoodData data, float amount, ServerPlayer player) {
+        arclight$regenExhaustion(player, player.level().bridge$paperConfig().hunger.regenExhaustion);
+    }
+
+    private void arclight$regenExhaustion(ServerPlayer player, float amount) {
+        player.bridge$pushExhaustReason(EntityExhaustionEvent.ExhaustionReason.REGEN);
+        try {
+            player.causeFoodExhaustion(amount);
+        } finally {
+            player.bridge$pushExhaustReason(null);
+        }
     }
 
     @Override

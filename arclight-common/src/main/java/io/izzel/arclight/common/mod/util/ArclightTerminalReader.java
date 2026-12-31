@@ -54,7 +54,7 @@ public class ArclightTerminalReader {
 
                 line = line.trim();
                 if (!line.isEmpty()) {
-                    server.handleConsoleInput(line, server.createCommandSourceStack());
+                    server.handleConsoleInput(line);
                 }
             }
         } catch (UserInterruptException e) {
@@ -106,8 +106,9 @@ public class ArclightTerminalReader {
                     // permission checks and synchronous plugin providers on main.
                     StringReader command = new StringReader(input);
                     if (command.canRead() && command.peek() == '/') command.skip();
-                    ParseResults<CommandSourceStack> parsed = this.server.getCommands().getDispatcher().parse(command, this.server.createCommandSourceStack());
-                    this.server.getCommands().getDispatcher().getCompletionSuggestions(parsed).thenApply(suggestions -> {
+                    var dispatcher = this.server.getCommands().upstreamDispatcher;
+                    ParseResults<CommandSourceStack> parsed = dispatcher.parse(command, this.server.createCommandSourceStack());
+                    dispatcher.getCompletionSuggestions(parsed).thenApply(suggestions -> {
                         var completions = new java.util.ArrayList<com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.Completion>();
                         for (Suggestion suggestion : suggestions.getList()) {
                             var tooltip = suggestion.getTooltip() == null ? null : io.papermc.paper.adventure.PaperAdventure.asAdventure(

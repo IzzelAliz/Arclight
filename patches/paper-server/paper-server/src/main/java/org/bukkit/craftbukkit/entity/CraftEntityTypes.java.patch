@@ -1,7 +1,7 @@
 diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntityTypes.java b/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntityTypes.java
 --- a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntityTypes.java
 +++ b/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntityTypes.java
-@@ -463,7 +463,7 @@
+@@ -466,7 +466,7 @@
          }));
          register(new EntityTypeData<>(EntityType.CUSHION, Cushion.class, CraftCushion::new, createAndMoveEmptyRot(net.minecraft.world.entity.EntityTypes.CUSHION)));
          register(new EntityTypeData<>(EntityType.EXPERIENCE_ORB, ExperienceOrb.class, CraftExperienceOrb::new,
@@ -10,3 +10,21 @@ diff --git a/paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntit
          ));
          register(new EntityTypeData<>(EntityType.AREA_EFFECT_CLOUD, AreaEffectCloud.class, CraftAreaEffectCloud::new, createAndMove(net.minecraft.world.entity.EntityTypes.AREA_EFFECT_CLOUD))); // Paper - set area effect cloud rotation
          register(new EntityTypeData<>(EntityType.EGG, Egg.class, CraftEgg::new, spawnData -> new ThrownEgg(spawnData.minecraftWorld(), spawnData.x(), spawnData.y(), spawnData.z(), new ItemStack(Items.EGG))));
+@@ -534,7 +534,16 @@
+     private static <R extends AbstractMinecart> Function<SpawnData, R> createMinecart(net.minecraft.world.entity.EntityType<R> entityTypes) {
+         return spawnData -> {
+             if (spawnData.normalWorld()) {
+-                return (R) AbstractMinecart.createMinecart(spawnData.minecraftWorld(), spawnData.x(), spawnData.y(), spawnData.z(), EntitySpawnReason.TRIGGERED, ItemStack.EMPTY, null, entityTypes);
++                final var level = spawnData.minecraftWorld();
++                final R cart = entityTypes.create(level, EntitySpawnReason.TRIGGERED);
++                if (cart == null) return null;
++                cart.setInitialPos(spawnData.x(), spawnData.y(), spawnData.z());
++                net.minecraft.world.entity.EntityType.createDefaultStackConfig(level, ItemStack.EMPTY, null).apply(cart);
++                if (cart.getBehavior() instanceof net.minecraft.world.entity.vehicle.minecart.NewMinecartBehavior behavior) {
++                    final var pos = cart.getCurrentBlockPosOrRailBelow();
++                    behavior.adjustToRails(pos, level.getBlockState(pos), true);
++                }
++                return cart;
+             } else {
+                 return CraftEntityTypes.combine(CraftEntityTypes.fromEntityType(entityTypes), (_, entity) -> entity.setInitialPos(spawnData.x(), spawnData.y(), spawnData.z())).apply(spawnData);
+             }

@@ -1,5 +1,7 @@
 package io.izzel.arclight.common.mixin.core.world.level.block;
 
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import net.minecraft.core.BlockPos;
@@ -20,8 +22,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class MushroomBlockMixin {
 
     @Redirect(method = "randomTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextInt(I)I", ordinal = 0))
-    private int arclight$mushroomRate(RandomSource random, int bound, BlockState state, ServerLevel level, BlockPos pos) {
-        return arclight$allowMushroom(((WorldBridge) level).bridge$spigotConfig().mushroomModifier, random) ? 0 : 1;
+    private int arclight$mushroomRate(RandomSource random, int bound, BlockState state, ServerLevel level, BlockPos pos,
+                                      @Share("arclight$mushroomSource") LocalRef<BlockPos> source) {
+        if (!arclight$allowMushroom(((WorldBridge) level).bridge$paperConfig().growthModifiers.mushroom, random)) {
+            return 1;
+        }
+        source.set(pos);
+        return 0;
     }
 
     private static boolean arclight$allowMushroom(int modifier, RandomSource random) {
@@ -29,8 +36,9 @@ public class MushroomBlockMixin {
     }
 
     @Redirect(method = "randomTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"))
-    public boolean arclight$blockSpread(ServerLevel world, BlockPos toPos, BlockState newState, int flags, BlockState state, ServerLevel worldIn, BlockPos fromPos) {
-        return CraftEventFactory.handleBlockSpreadEvent(world, fromPos, toPos, newState, flags);
+    public boolean arclight$blockSpread(ServerLevel world, BlockPos toPos, BlockState newState, int flags,
+                                        @Share("arclight$mushroomSource") LocalRef<BlockPos> source) {
+        return CraftEventFactory.handleBlockSpreadEvent(world, source.get(), toPos, newState, flags);
     }
 
     @SuppressWarnings("ConstantConditions")

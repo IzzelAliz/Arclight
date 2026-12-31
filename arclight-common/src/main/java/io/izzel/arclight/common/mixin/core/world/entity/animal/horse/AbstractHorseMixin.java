@@ -38,12 +38,12 @@ public abstract class AbstractHorseMixin extends AnimalMixin {
         return inventory;
     }
 
-    @Inject(method = "handleEating", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;heal(F)V"))
+    @Inject(method = "handleEating", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;healNaturally(F)V"))
     private void arclight$healByEating(Player player, ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
         bridge$pushHealReason(EntityRegainHealthEvent.RegainReason.EATING);
     }
 
-    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;heal(F)V"))
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/animal/equine/AbstractHorse;healNaturally(F)V"))
     private void arclight$healByRegen(CallbackInfo ci) {
         bridge$pushHealReason(EntityRegainHealthEvent.RegainReason.REGEN);
     }

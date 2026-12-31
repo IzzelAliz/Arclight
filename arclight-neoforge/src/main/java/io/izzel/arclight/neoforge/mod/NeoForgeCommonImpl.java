@@ -4,6 +4,10 @@ import com.google.common.graph.Graph;
 import com.google.common.graph.Graphs;
 import io.izzel.arclight.api.Unsafe;
 import io.izzel.arclight.common.mod.ArclightCommon;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.payload.MinecraftRegisterPayload;
 import org.objectweb.asm.ClassReader;
 
 import java.lang.invoke.MethodHandle;
@@ -33,6 +37,16 @@ public class NeoForgeCommonImpl implements ArclightCommon.Api {
             return (byte[]) MH_TRANSFORM.invokeExact(cl, className.replace('/', '.'), (String) null);
         } catch (Throwable e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    @Override
+    public CustomPacketPayload registerChannelsPayload(byte[] payload) {
+        var buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(payload));
+        try {
+            return MinecraftRegisterPayload.STREAM_CODEC.decode(buf);
+        } finally {
+            buf.release();
         }
     }
 

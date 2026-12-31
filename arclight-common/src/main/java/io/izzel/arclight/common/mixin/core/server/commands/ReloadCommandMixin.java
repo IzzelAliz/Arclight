@@ -46,15 +46,15 @@ public abstract class ReloadCommandMixin {
     }
 
     @Decorate(method = "discoverNewPacks(Lnet/minecraft/server/packs/repository/PackRepository;Lnet/minecraft/world/level/storage/WorldData;Ljava/util/Collection;)Ljava/util/Collection;",
-        at = @At(value = "INVOKE", target = "Lcom/google/common/collect/Lists;newArrayList(Ljava/lang/Iterable;)Ljava/util/ArrayList;", remap = false),
+        at = @At(value = "NEW", target = "(Ljava/util/Collection;)Ljava/util/ArrayList;", remap = false),
         require = 1, allow = 1)
-    private static ArrayList<String> arclight$includePendingReloadPacks(Iterable<String> currentPacks,
+    private static ArrayList<String> arclight$includePendingReloadPacks(Collection<String> currentPacks,
             @Local(ordinal = 0) PackRepository repository) throws Throwable {
         // Both native callers pass the pre-reload selection. Seed from the rebuilt
         // selection instead: it also contains auto-enabled packs even when disabled
         // in world data. Merely updating repository.selected would not load them.
         // Keep the native new/disabled scan and NeoForge's subsequent reordering.
-        return (ArrayList<String>) DecorationOps.callsite().invoke((Iterable<String>) repository.getSelectedIds());
+        return (ArrayList<String>) DecorationOps.callsite().invoke(repository.getSelectedIds());
     }
 
     @TransformAccess(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC)

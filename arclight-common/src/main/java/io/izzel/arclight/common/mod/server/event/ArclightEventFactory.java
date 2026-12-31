@@ -7,6 +7,7 @@ import io.izzel.arclight.common.bridge.core.server.level.ServerPlayerBridge;
 import io.izzel.arclight.common.bridge.core.world.level.WorldBridge;
 import io.izzel.arclight.common.bridge.core.world.item.ItemStackBridge;
 import io.izzel.arclight.common.bridge.core.world.level.block.BlockBridge;
+import io.izzel.arclight.common.bridge.core.world.level.block.BlockDestructionBridge;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.common.mod.util.DistValidate;
 import net.minecraft.core.BlockPos;
@@ -166,7 +167,8 @@ public abstract class ArclightEventFactory {
         return true;
     }
 
-    public static InteractionResult onBlockPlace(UseOnContext context, net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack oldStack, net.minecraft.world.item.ItemStack currentStack, InteractionResult result) {
+    public static InteractionResult onBlockPlace(UseOnContext context, net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack oldStack,
+            net.minecraft.world.item.ItemStack currentStack, InteractionResult result, List<ItemEntity> drops) {
         var world = (ServerLevel) context.getLevel();
         var blockposition = context.getClickedPos();
         var enumhand = context.getHand();
@@ -216,6 +218,7 @@ public abstract class ArclightEventFactory {
             for (var e : ((WorldBridge) world).bridge$getCapturedBlockEntity().entrySet()) {
                 world.setBlockEntity(e.getValue());
             }
+            ((WorldBridge) world).bridge$commitPlacementDrops(drops);
 
             for (var blockstate : blocks) {
                 int updateFlag = ((CraftBlockState) blockstate).getFlags();
@@ -339,7 +342,7 @@ public abstract class ArclightEventFactory {
 
         public List<net.minecraft.world.item.ItemStack> editVanillaDrops(BlockState state, ServerLevel level, BlockPos pos,
                                               List<net.minecraft.world.item.ItemStack> drops) {
-            int experience = ((BlockBridge) state.getBlock()).bridge$getExpDrop(state, level, pos, net.minecraft.world.item.ItemStack.EMPTY);
+            int experience = ((BlockDestructionBridge) state.getBlock()).bridge$getDestructionExperience(state, level, pos, null);
             List<ItemStack> bukkitDrops = new java.util.ArrayList<>(drops.size());
             for (net.minecraft.world.item.ItemStack drop : drops) {
                 bukkitDrops.add(org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitCopy(drop));
@@ -448,8 +451,19 @@ public abstract class ArclightEventFactory {
     private static PendingSignEditor pendingSignEditor;
 
 
-    public static InteractionResult useSignItem(UseOnContext context, com.llamalad7.mixinextras.injector.wrapoperation.Operation<InteractionResult> original) {
-        if (!(context.getItemInHand().getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof net.minecraft.world.level.block.SignBlock)) return original.call(context);
+    public static InteractionResult useItemOnBlock(UseOnContext context, com.llamalad7.mixinextras.injector.wrapoperation.Operation<InteractionResult> original) {
+        var stack = context.getItemInHand();
+        var player = context.getPlayer();
+        if (stack.is(net.minecraft.world.item.Items.POTION) && player != null && context.getLevel() instanceof ServerLevel) {
+            var before = stack.copy();
+            var result = original.call(context);
+            if (result instanceof InteractionResult.Success success && success.wasItemInteraction()
+                && success.heldItemTransformedTo() == null && stack.getCount() < before.getCount()) {
+                return stack.transformAfterSuccessfulInteraction(success, player, before);
+            }
+            return result;
+        }
+        if (!(stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof net.minecraft.world.level.block.SignBlock)) return original.call(context);
         usingSignItem = true;
         pendingSignEditor = null;
         try {
@@ -508,7 +522,11 @@ public abstract class ArclightEventFactory {
         private void open() {
             if (!level.isClientSide() && player != null
                 && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign
-                && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.SignBlock block) {
+                && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.SignBlock block
+                && !sign.isWaxed()) {
+                var text = sign.getText(slot);
+                boolean filtered = player.isTextFilteringEnabled();
+                if (!text.hasEditableText(filtered) || text.hasMessage(filtered)) return;
                 ((io.izzel.arclight.common.bridge.core.world.level.block.SignBlockEditBridge) block).bridge$openTextEdit(player, sign, slot,
                     org.bukkit.event.player.PlayerSignOpenEvent.Cause.PLACE, original);
             }

@@ -69,6 +69,8 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.storage.*;
@@ -89,7 +91,6 @@ import org.bukkit.event.weather.LightningStrikeEvent;
 import org.bukkit.event.world.WorldSaveEvent;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
-import org.spigotmc.SpigotWorldConfig;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -147,7 +148,7 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
     }
 
     @ShadowConstructor
-    public void arclight$constructor(MinecraftServer minecraftServer, Executor backgroundExecutor, LevelStorageSource.LevelStorageAccess levelSave, ServerLevelData worldInfo, ResourceKey<Level> dimension, LevelStem levelStem, boolean isDebug, long seed, List<CustomSpawner> specialSpawners, boolean shouldBeTicking) {
+    public void arclight$constructor(MinecraftServer minecraftServer, Executor backgroundExecutor, LevelStorageSource.LevelStorageAccess levelSave, ServerLevelData worldInfo, ResourceKey<Level> dimension, LevelStem levelStem, List<CustomSpawner> specialSpawners, boolean shouldBeTicking) {
         throw new RuntimeException();
     }
 
@@ -160,7 +161,7 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
         craftBridge.bridge$offerEnvironmentCache(worldInfo.getLevelName(), env);
         craftBridge.bridge$offerGeneratorCache(worldInfo.getLevelName(), gen);
         craftBridge.bridge$offerBiomeProviderCache(worldInfo.getLevelName(), biomeProvider);
-        arclight$constructor(server, backgroundExecutor, levelSave, worldInfo, dimension, levelStem, isDebug, seed, specialSpawners, shouldBeTicking);
+        arclight$constructor(server, backgroundExecutor, levelSave, worldInfo, dimension, levelStem, specialSpawners, shouldBeTicking);
     }
 
     // Support custom chunk generator; in consistency with CraftBukkit
@@ -227,10 +228,10 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
         return raw;
     }
 
-    @Decorate(method = "<init>(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/storage/ServerLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;ZJLjava/util/List;Z)V",
+    @Decorate(method = "<init>(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/storage/ServerLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;Ljava/util/List;Z)V",
         inject = true, at = @At(value = "FIELD", target = "Lnet/minecraft/server/level/ServerLevel;chunkSource:Lnet/minecraft/server/level/ServerChunkCache;", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER),
         require = 1, expect = 1, allow = 1)
-    private void arclight$initWanderingTraderSpawner(MinecraftServer minecraftServer, Executor backgroundExecutor, LevelStorageSource.LevelStorageAccess levelSave, ServerLevelData worldInfo, ResourceKey<Level> dimension, LevelStem levelStem, boolean isDebug, long seed, List<CustomSpawner> spawners, boolean shouldBeTicking) {
+    private void arclight$initWanderingTraderSpawner(MinecraftServer minecraftServer, Executor backgroundExecutor, LevelStorageSource.LevelStorageAccess levelSave, ServerLevelData worldInfo, ResourceKey<Level> dimension, LevelStem levelStem, List<CustomSpawner> spawners, boolean shouldBeTicking) {
         if (WorldCreationContext.ownsPending((ServerLevel) (Object) this) && this.environment == World.Environment.NORMAL) {
             // The chunk source now owns the storage; populate the list before NeoForge copies it for its event.
             spawners.add(new net.minecraft.world.entity.npc.wanderingtrader.WanderingTraderSpawner(this.getDataStorage()));
@@ -238,13 +239,8 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void arclight$init(MinecraftServer minecraftServer, Executor backgroundExecutor, LevelStorageSource.LevelStorageAccess levelSave, ServerLevelData worldInfo, ResourceKey<Level> dimension, LevelStem levelStem, boolean isDebug, long seed, List<CustomSpawner> specialSpawners, boolean shouldBeTicking, CallbackInfo ci) {
+    private void arclight$init(MinecraftServer minecraftServer, Executor backgroundExecutor, LevelStorageSource.LevelStorageAccess levelSave, ServerLevelData worldInfo, ResourceKey<Level> dimension, LevelStem levelStem, List<CustomSpawner> specialSpawners, boolean shouldBeTicking, CallbackInfo ci) throws java.io.IOException {
         this.pvpMode = this.getGameRules().get(GameRules.PVP);
-        for (var category : org.bukkit.entity.SpawnCategory.values()) {
-            if (org.bukkit.craftbukkit.util.CraftSpawnCategory.isValidForLimits(category)) {
-                this.ticksPerSpawnCategory.put(category, this.getCraftServer().getTicksPerSpawns(category));
-            }
-        }
         this.storageSource = levelSave;
         var worldGenSettings = WorldCreationContext.lookup((ServerLevel) (Object) this);
         if (worldGenSettings != null) {
@@ -273,21 +269,19 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
                 }
             }
         }
-        this.spigotConfig = new SpigotWorldConfig(worldInfo.getLevelName(), org.bukkit.craftbukkit.util.CraftNamespacedKey.fromMinecraft(dimension.identifier()));
         this.uuid = BukkitWorldIdentity.getUUID(levelSave, this.dimension());
         this.arclight$paperConfig = ArclightServer.getPaperConfigurations().createWorldConfig(
-            io.papermc.paper.configuration.PaperConfigurations.createWorldContextMap(
-                BukkitWorldIdentity.getWorldFolder(levelSave, dimension), dimension.identifier(),
-                this.spigotConfig, this.registryAccess(), this.getGameRules()));
+            io.papermc.paper.configuration.PaperConfigurations.createWorldContextMap((ServerLevel) (Object) this));
         for (var category : org.bukkit.entity.SpawnCategory.values()) {
             if (org.bukkit.craftbukkit.util.CraftSpawnCategory.isValidForLimits(category)) {
-                this.getWorld().setSpawnLimit(category, this.arclight$paperConfig.entities.spawning.spawnLimits
-                    .getInt(org.bukkit.craftbukkit.util.CraftSpawnCategory.toNMS(category)));
+                var mobCategory = org.bukkit.craftbukkit.util.CraftSpawnCategory.toNMS(category);
+                this.ticksPerSpawnCategory.put(category, this.arclight$paperConfig.entities.spawning.ticksPerSpawn.getInt(mobCategory));
+                this.getWorld().setSpawnLimit(category, this.arclight$paperConfig.entities.spawning.spawnLimits.getInt(mobCategory));
             }
         }
         ((WorldBorderBridge) this.getWorldBorder()).bridge$setWorld((ServerLevel) (Object) this);
-        ((ServerChunkProviderBridge) this.chunkSource).bridge$setViewDistance(spigotConfig.viewDistance);
-        ((ServerChunkProviderBridge) this.chunkSource).bridge$setSimulationDistance(spigotConfig.simulationDistance);
+        ((ServerChunkProviderBridge) this.chunkSource).bridge$setViewDistance(this.arclight$paperConfig.chunks.viewDistance.or(minecraftServer.getPlayerList().getViewDistance()));
+        ((ServerChunkProviderBridge) this.chunkSource).bridge$setSimulationDistance(this.arclight$paperConfig.chunks.simulationDistance.or(minecraftServer.getPlayerList().getSimulationDistance()));
         if (arclight$isActual()) {
             ((PrimaryLevelDataBridge) this.K).bridge$setWorld((ServerLevel) (Object) this);
             var data = this.getDataStorage().computeIfAbsent(LevelPersistentData.TYPE);
@@ -306,7 +300,7 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
 
     @Override
     public io.papermc.paper.configuration.WorldConfiguration bridge$paperConfig() {
-        return this.arclight$paperConfig;
+        return this.arclight$paperConfig != null ? this.arclight$paperConfig : super.bridge$paperConfig();
     }
 
     public LevelChunk getChunkIfLoaded(int x, int z) {
@@ -390,9 +384,13 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
         }
     }
 
-    @Decorate(method = "tickChunk", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/util/RandomSource;nextInt(I)I"))
-    private int arclight$modifyThunderChance(RandomSource instance, int i) throws Throwable {
-        return (int) DecorationOps.callsite().invoke(instance, i == 100000 ? spigotConfig.thunderChance : i);
+    @Decorate(method = "tickThunder", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextInt(I)I"))
+    private int arclight$modifyThunderChance(RandomSource instance, int bound) throws Throwable {
+        var environment = this.bridge$paperConfig().environment;
+        if (environment.disableThunder || environment.thunderChance <= 0) {
+            return 1;
+        }
+        return (int) DecorationOps.callsite().invoke(instance, environment.thunderChance);
     }
 
     @Inject(method = "tickThunder", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"))
@@ -669,19 +667,30 @@ public abstract class ServerLevelMixin extends LevelMixin implements ServerLevel
         DecorationOps.blackhole().invoke();
     }
 
-    @Inject(method = "getMapData", at = @At("RETURN"))
-    private void arclight$mapSetId(MapId id, CallbackInfoReturnable<MapItemSavedData> cir) {
-        var data = cir.getReturnValue();
-        if (data != null) {
-            ((MapItemSavedDataBridge) data).bridge$setId(id);
+    @Decorate(method = "getMapData", require = 1, allow = 1, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/level/storage/SavedDataStorage;get(Lnet/minecraft/world/level/saveddata/SavedDataType;)Lnet/minecraft/world/level/saveddata/SavedData;"))
+    private SavedData arclight$loadMap(SavedDataStorage storage, SavedDataType<?> type, MapId id) throws Throwable {
+        boolean cached = storage.cache.get(type) != null;
+        SavedData data = (SavedData) DecorationOps.callsite().invoke(storage, type);
+        if (data instanceof MapItemSavedData map) {
+            var bridge = (MapItemSavedDataBridge) map;
+            bridge.bridge$setId(id);
+            if (!cached) {
+                new MapInitializeEvent(bridge.bridge$getMapView()).callEvent();
+            }
         }
+        return data;
     }
 
     @Inject(method = "setMapData", at = @At("HEAD"))
     private void arclight$mapSetId(MapId id, MapItemSavedData data, CallbackInfo ci) {
         ((MapItemSavedDataBridge) data).bridge$setId(id);
-        MapInitializeEvent event = new MapInitializeEvent(((MapItemSavedDataBridge) data).bridge$getMapView());
-        Bukkit.getServer().getPluginManager().callEvent(event);
+    }
+
+    @Inject(method = "setMapData", require = 1, allow = 1, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+        target = "Lnet/minecraft/world/level/storage/SavedDataStorage;set(Lnet/minecraft/world/level/saveddata/SavedDataType;Lnet/minecraft/world/level/saveddata/SavedData;)V"))
+    private void arclight$mapRegistered(MapId id, MapItemSavedData data, CallbackInfo ci) {
+        new MapInitializeEvent(((MapItemSavedDataBridge) data).bridge$getMapView()).callEvent();
     }
 
     @Inject(method = "updateNeighboursOnBlockSet", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;updateNeighborsAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V"))

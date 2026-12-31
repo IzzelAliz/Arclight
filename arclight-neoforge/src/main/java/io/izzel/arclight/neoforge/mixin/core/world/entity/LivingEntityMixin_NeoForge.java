@@ -1,5 +1,6 @@
 package io.izzel.arclight.neoforge.mixin.core.world.entity;
 
+import io.izzel.arclight.common.bridge.core.world.entity.DeathEventBridge;
 import io.izzel.arclight.common.bridge.core.world.entity.LivingEntityBridge;
 import io.izzel.arclight.common.mod.util.ArclightCaptures;
 import io.izzel.arclight.common.mod.util.ArclightDamageContainer;
@@ -13,6 +14,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.CommonHooks;
@@ -21,25 +23,42 @@ import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Stack;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.Optional;
+import java.util.function.Consumer;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin_NeoForge extends EntityMixin_NeoForge implements LivingEntityBridge {
 
+    @Unique private transient ArclightDamageContainer arclight$shieldDamageContainer;
+
     // @formatter:off
     @Shadow protected abstract void dropExperience(ServerLevel serverLevel, @Nullable Entity entity);
-    @Shadow protected Stack<DamageContainer> damageContainers;
+    @Shadow @Final protected Deque<DamageContainer> damageContainers;
     // @formatter:on
+
+    @Inject(method = "dropAllDeathLoot", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;shouldDropLoot(Lnet/minecraft/server/level/ServerLevel;)Z"))
+    private void arclight$collectSkulls(ServerLevel level, DamageSource source, CallbackInfo ci) {
+        ((DeathEventBridge) this).bridge$collectSkulls(level, source, ((LivingEntity) (Object) this).captureDrops());
+    }
 
     @Redirect(method = "dropAllDeathLoot", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;dropExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V"))
     private void arclight$dropLater(LivingEntity instance, ServerLevel serverLevel, Entity entity) {
+    }
+
+    @Decorate(method = "dropAllDeathLoot", at = @At(value = "INVOKE", remap = false, target = "Ljava/util/Collection;forEach(Ljava/util/function/Consumer;)V"))
+    private void arclight$deliverDeathDrops(Collection<ItemEntity> drops, Consumer<ItemEntity> action) throws Throwable {
+        DecorationOps.callsite().invoke(drops, ((DeathEventBridge) this).bridge$deliverDeathDrops(action));
     }
 
     @Inject(method = "dropAllDeathLoot", at = @At("RETURN"))
@@ -81,31 +100,43 @@ public abstract class LivingEntityMixin_NeoForge extends EntityMixin_NeoForge im
         return (float) event.getDamage();
     }
 
-    @Decorate(method = "applyItemBlocking", inject = true, at = @At("HEAD"))
-    private void arclight$neoforge$getShieldDamageContainer(ServerLevel serverLevel, DamageSource source, float original, @Local(allocate = "arclightDamageContainer") ArclightDamageContainer container) throws Throwable {
-        container = ArclightCaptures.getDamageContainer();
-        DecorationOps.blackhole().invoke(container);
+    @Decorate(method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Ljava/util/Optional;"))
+    private Optional<Float> arclight$neoforge$applyShield(LivingEntity entity, ServerLevel level, DamageSource source, float damage, @Local(allocate = "arclightDamageContainer") ArclightDamageContainer container) throws Throwable {
+        ArclightDamageContainer previous = this.arclight$shieldDamageContainer;
+        this.arclight$shieldDamageContainer = container;
+        try {
+            Optional<Float> blocked = (Optional<Float>) DecorationOps.callsite().invoke(entity, level, source, damage);
+            container.applyOffset(-blocked.orElse(0.0F));
+            return blocked;
+        } finally {
+            this.arclight$shieldDamageContainer = previous;
+        }
     }
 
-    @Decorate(method = "applyItemBlocking", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/common/CommonHooks;onDamageBlock(Lnet/minecraft/world/entity/LivingEntity;Lnet/neoforged/neoforge/common/damagesource/DamageContainer;FZ)Lnet/neoforged/neoforge/event/entity/living/LivingShieldBlockEvent;"))
-    private LivingShieldBlockEvent arclight$neoforge$postApplyShield(LivingEntity blocker, DamageContainer container, float originalDamage, boolean originalBlocked, ServerLevel serverLevel, DamageSource source, float original, @Local(allocate = "arclightDamageContainer") ArclightDamageContainer arclight) throws Throwable {
-        LivingShieldBlockEvent result = (LivingShieldBlockEvent) DecorationOps.callsite().invoke(blocker, container, originalDamage, originalBlocked);
-        float bukkit = -(float) arclight.getBukkit().getDamage(EntityDamageEvent.DamageModifier.BLOCKING);
-        if (originalBlocked == result.getBlocked() && result.getBlockedDamage() == result.getOriginalBlockedDamage()) {
-            if (bukkit > 0.0F) {
-                result.setBlocked(true);
-                result.setBlockedDamage(bukkit);
+    @Decorate(method = "applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Ljava/util/Optional;",
+        at = @At(value = "INVOKE", remap = false, target = "Lnet/neoforged/neoforge/common/CommonHooks;onDamageBlock(Lnet/minecraft/world/entity/LivingEntity;Lnet/neoforged/neoforge/common/damagesource/DamageContainer;Ljava/util/Optional;Z)Lnet/neoforged/neoforge/event/entity/living/LivingShieldBlockEvent;"))
+    private LivingShieldBlockEvent arclight$neoforge$postApplyShield(LivingEntity blocker, DamageContainer container, Optional<Float> originalDamage, boolean originalBlocked) throws Throwable {
+        ArclightDamageContainer arclight = this.arclight$shieldDamageContainer;
+        this.arclight$shieldDamageContainer = null;
+        LivingShieldBlockEvent result;
+        try {
+            result = (LivingShieldBlockEvent) DecorationOps.callsite().invoke(blocker, container, originalDamage, originalBlocked);
+        } finally {
+            this.arclight$shieldDamageContainer = arclight;
+        }
+        if (arclight != null && arclight.hasBlockingOverride() && originalBlocked && result.getBlocked()
+            && result.getBlockedDamage() == result.getOriginalBlockedDamage()) {
+            float amount = -(float) arclight.getBukkit().getDamage(EntityDamageEvent.DamageModifier.BLOCKING);
+            if (amount > 0.0F) {
+                result.setBlockedDamage(amount);
             } else {
                 result.setBlocked(false);
             }
         }
-        if (result.getBlocked()) {
-            arclight.applyOffset(-result.getBlockedDamage());
-        }
         return result;
     }
 
-    @Decorate(method = "hurtServer", inject = true, at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/world/damagesource/DamageSource;is(Lnet/minecraft/tags/TagKey;)Z"))
+    @Decorate(method = "hurtServer", inject = true, at = @At(value = "INVOKE", ordinal = 2, target = "Lnet/minecraft/world/damagesource/DamageSource;is(Lnet/minecraft/tags/TagKey;)Z"))
     private void arclight$neoforge$postApplyFreezing(ServerLevel serverLevel, DamageSource source, float original, @Local(allocate = "arclightDamageContainer") ArclightDamageContainer container) throws Throwable {
         original = container.calculateStage(EntityDamageEvent.DamageModifier.FREEZING, original);
         DecorationOps.blackhole().invoke(original);
